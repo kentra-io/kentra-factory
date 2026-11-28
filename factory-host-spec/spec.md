@@ -802,6 +802,12 @@ sudo -u <agent-user> test -r $DATA/home/<eval-user> && echo readable  # prints n
 
 - A reboot notice to the owner. Whatever sends it must keep its credential
   under H19, and `<admin-user>` cannot hold it (H5).
+- Project content steering the board. H36 keeps project agents from reading
+  the board's credentials, but the board reads what they write (reports,
+  vault notes, tracker comments, transcripts), and an instruction planted
+  there could make it misuse its own credentials. No OS boundary stops this:
+  the board's design must, for example by treating project output as
+  untrusted data and gating high-impact actions.
 - Resuming interrupted work after the unlock, and how the ledger changes
   (H28, H31): the factory's job.
 
