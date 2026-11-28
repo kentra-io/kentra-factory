@@ -106,7 +106,7 @@ None of these has been checked on the host yet. Reports are in
 | P7 | `claude daemon run` works under launchd with nobody logged in, and supervisor bug #72221 is absent from the pinned version. | critical | unverified | — |
 | P8 | `PreToolUse` and Stop hooks fire under `--dangerously-skip-permissions` (the oracle lock depends on this). | critical | unverified | — |
 | P9 | The weekly-percentage cost of one task run as `--bg`, in tmux and as `-p` can be measured and compared. Whether `--bg`'s automatic draft PR can be turned off is still unknown. | normal | unverified | — |
-| P10 | The tracker chosen supports custom per-project states and an API the control plane can drive, at the measured idle footprint. | normal | unverified | [research/oss-issue-trackers.md](research/oss-issue-trackers.md), [research/light-trackers.md](research/light-trackers.md): POCs on the laptop; untested: RAM under load, trusted-header login, Kanboard task links, community MCP servers |
+| P10 | Backlog.md 1.57.4 holds one task per kentra-rpir change: the change lifecycle as columns, milestones as checklist items whose text kentra-rpir rewrites, and the main checkout's board showing the working copy at once. `backlog init --integration-mode none` writes only `backlog/config.yml`. | critical | verified | [research/backlogmd-rpir-spike.md](research/backlogmd-rpir-spike.md): spike on the laptop, source at commit 92be610; [research/tracker-choice.md](research/tracker-choice.md); untested: the board in a browser, an orchestrator writing to main while the owner has uncommitted work there, the factory host |
 | P11 | promptfoo's Claude Agent SDK provider runs on the subscription's OAuth token. | normal | unverified | — |
 
 ## Requirements
@@ -300,20 +300,37 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
 
 ### Issue tracker
 
-43. Each project's tasks live in a self-hosted, open-source issue tracker on
-    the host. The tracker is the system of record for tasks.
+43. Each project's tasks live in Backlog.md, in `backlog/` at the root of
+    the project's repository. One task is one kentra-rpir change. The tracker
+    is the system of record for tasks.
     - The tracker is project-local. The CEO's global ranking lives in the
       control plane.
-    - The control plane keeps references to tracker tasks, plus its own data:
+    - The control plane keeps references to tasks, plus its own data:
       sessions, cost and state.
-    - kentra-rpir change folders stay file-based and are linked from their
-      task.
-44. The tracker has custom per-project workflow states. Labels never stand in
-    for states: a task could carry two, and transitions would go unrecorded.
-    The control plane reads a task's state to know its stage, which decides
-    the next kentra-rpir step; for example, "Waiting on owner" frees a seat.
-45. Where the tracker has no state groups, the control plane maps states to
-    groups: backlog, started, done and cancelled.
+    - The task references its change folder; the change folder stays
+      kentra-rpir's.
+44. kentra-rpir ships the integration (`tracker: backlog` in
+    `rpir/config.yaml`) and stays usable without it.
+    - Setup runs `backlog init --integration-mode none`, so Backlog.md writes
+      no agent instruction files and no hooks.
+    - The columns are the change lifecycle: Backlog, Drafting, Agreed,
+      Planned, Implementing, In review, Done. Done is the only final state;
+      a cancelled change is Done with the label `cancelled`. `Draft` is
+      reserved by Backlog.md and is not used.
+    - Labels never stand in for states. Other metadata is strings: `type`,
+      labels such as `tier:standard` and `waiting:owner`, and references.
+    - The project lead creates tasks. kentra-rpir's stages move them; the
+      control plane reads a task's state to know the next step, and
+      `waiting:owner` frees a seat.
+45. Task files are edited only in the project's main checkout, never on a
+    change branch, so change merges never conflict on them and the board
+    shows every change's current state.
+    - The implement orchestrator, which runs in the project root, keeps one
+      checklist item per milestone: its text carries the milestone's phase,
+      and it is checked when the milestone merges.
+    - kentra-rpir commits task files on main at the end of each stage.
+    - The control plane reads `backlog task list --json` per project, and the
+      console shows it. `backlog browser` stays available on localhost.
 
 ### Board
 
@@ -529,7 +546,7 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   slug, which also names its tracker project and its vault folder
   **(proposed)**.
 - **Task.** One piece of work in a project, the unit of attribution. It is
-  identified by its tracker key **(proposed)**. Task replaces the earlier
+  identified by its Backlog.md task id, and it is one kentra-rpir change. Task replaces the earlier
   terms "backlog item" and "job". A dev task without one uses
   `<project>/<rpir change slug>`. Its state comes from the tracker, and the
   control plane adds sessions, cost and containers. Whether a task has
@@ -542,7 +559,7 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
 - **Queue and order.** The control plane holds every queued task and the
   order someone wrote: the owner by hand or the CEO agent (Open question 2).
   The core does not distinguish them.
-- **Reading, Pace line, Seat** are **(proposed)** terms (Open question 6).
+- **Reading, Pace line, Seat** are **(proposed)** terms (Open question 5).
 - **Reading.** One usage sample: weekly %, 5-hour % and `resets_at`, with its
   source.
 - **Pace line.** The admission threshold computed from the weekly window.
@@ -564,7 +581,7 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   example `factory-control-plane/spec.md`) describes the module as it is now.
   A change spec is the dated record of one piece of work. Not taken: ADRs (the
   owner does not want to maintain them). Whether a separate decision log is
-  kept as well is open (Open question 13).
+  kept as well is open (Open question 12).
 - **Native Claude Code only:** CLAUDE.md, `.claude/skills/`, plugins through
   the catalog. No `AGENTS.md`, no `.agents/` and no `skills-lock.json` (the
   `npx skills` installer would recreate `.agents/`). kentra-rpir's skills
@@ -733,30 +750,24 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
 
 ### Issue tracker
 
-- **Shortlist: Plane, Vikunja, Kanboard.** POCs on the laptop hold the same
-  example data.
-
-  | | Idle RAM | Components | States | Missing |
-  |---|---|---|---|---|
-  | Plane | ~2.0 GiB | 13 | Per project, with state groups | Nothing functional; footprint |
-  | Vikunja | 57 MiB | 1 | Kanban buckets; one done bucket | State field, state groups, modules, cycles |
-  | Kanboard | 54 MiB | 1 | Columns per project | State groups, real sub-issues, REST (JSON-RPC only); has a possible proxy-header login |
-
-  The research recommends Vikunja, with Kanboard as the fallback. Plane is
-  worth it only if its UI and state groups are worth about 40× the memory.
-  Plane cannot be slimmed below about 1 GB; the owner judged it the best fit
-  so far but too heavy. The choice is open.
-- **Ruled out:**
-  - Linear (proprietary, hosted);
-  - Huly (about 3.3 GiB, no REST API);
-  - OpenProject (global states, editable only from the Rails console; its MCP
-    server needs the paid edition);
-  - GitHub Issues as the long-term tracker;
-  - labels as states;
-  - a global rank in the tracker (none of them has one).
-
-  Kept in reserve: the Board project holds copies of tasks that reference the
-  real ones. Its cost is duplicated state.
+- **Chosen: Backlog.md, shipped with kentra-rpir** (requirements 43–45). It is
+  plain markdown in the project's repository, MIT, with a CLI, MCP, JSON
+  output, and a web board for standalone kentra-rpir users. It has no custom
+  fields; strings in labels and references cover today's needs. kentra-rpir
+  adapts to Backlog.md rather than forking it.
+- **Milestones as a checklist**, not child tasks. A child task is a full task
+  with its own card and shares the project's one list of states. A checklist
+  adds no cards, and the card shows "done of total".
+- **Edited on main only.** The board takes a branch's copy of a task only
+  when the branch has it in a later state, and the rule is not configurable.
+  Branches editing one task also conflict. Editing on main avoids both.
+- **Not taken** (see [research/tracker-choice.md](research/tracker-choice.md)):
+  - Plane (about 2 GiB, 13 components);
+  - Kaneo (a server with Postgres; agents would need API keys);
+  - Beads (about 52 MB of Go source, over 1,000 open issues, reported bugs;
+    setup writes agent files and hooks);
+  - kentra-rpir's own format grown into a tracker (all ours to build);
+  - Vikunja, Kanboard, Huly, OpenProject, Scrumboy, 4ga Boards and others.
 
 ### Board
 
@@ -845,42 +856,37 @@ These are the owner's to settle before `status: agreed`.
    through the console or MCP?
 4. **MCP access to the control plane.** The owner asked for "http and mcp".
    Is MCP in scope for the first control-plane change?
-5. **The tracker:** Plane, Vikunja or Kanboard. Also: stop the Huly and
-   OpenProject POCs (about 5 GiB together)? Add a Forgejo POC?
-6. **Concepts from the earlier draft.** Which terms from the earlier draft survive the Task
+5. **Concepts from the earlier draft.** Which terms from the earlier draft survive the Task
    model: Attempt, Seat, Window, Reading, Pace line, Hold, Share, Supervisor?
    And does a task have attempts or stages?
-7. **The dev-session token:** a `factory session start <task>` wrapper, or a
+6. **The dev-session token:** a `factory session start <task>` wrapper, or a
    long-lived dev token.
-8. **The reboot notice and the phone daemon:** which OS user sends them, with
+7. **The reboot notice and the phone daemon:** which OS user sends them, with
    which token kind. The admin user holds no tokens (H5).
-9. **Resources v1 scope:** observe only, or observe plus admission gating
+8. **Resources v1 scope:** observe only, or observe plus admission gating
    (proposed: both).
-10. **Backup exception:** a snapshot of the vault and ledger that agents
+9. **Backup exception:** a snapshot of the vault and ledger that agents
     cannot write, since one agent's mass deletion would sync to the laptop
     clone.
-11. **Two host rules** proposed but not adopted:
+10. **Two host rules** proposed but not adopted:
     - the board and control plane open no unauthenticated localhost TCP port,
       and user-private services use Unix sockets;
     - the VM's workspace mount never includes board or control-plane
       directories.
-12. **The host spec's H13 versus the instance.** The private instance
+11. **The host spec's H13 versus the instance.** The private instance
     deviates from H13 on purpose. Either record a permanent deviation in its
     conformance file, or bring the instance into line.
-13. **Decision log.** The owner approved a decision log at
+12. **Decision log.** The owner approved a decision log at
     `factory-control-plane/decisions.md` (what, why, rejected options) after
     ruling out ADRs. Is it a separate file, or does this spec's Design
     section replace it?
-14. **kentra-rpir tracker linkage.** Once the tracker is chosen, do
-    kentra-factory's changes link to tracker issues (`tracker:` in
-    `rpir/config.yaml`, `issue:` in the front matter)?
-15. **The private architecture document,** once this spec is agreed: retire
+13. **The private architecture document,** once this spec is agreed: retire
     it to a pointer, rewrite it, or keep it as private history.
-16. **Where repos and worktrees live on the data volume.** For now they sit
+14. **Where repos and worktrees live on the data volume.** For now they sit
     in each user's home. The choice fixes H37's one workspace mount.
-17. **The catalog:** does `kentra-agentic-plugins` also drop AGENTS.md for
+15. **The catalog:** does `kentra-agentic-plugins` also drop AGENTS.md for
     CLAUDE.md?
-18. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
+16. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
     yet.
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->

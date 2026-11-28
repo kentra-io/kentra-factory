@@ -1,5 +1,12 @@
 # Issue tracker: top 3 for a tracker shipped with kentra-rpir
 
+**Decided (2026-11-28): Backlog.md**, shipped with kentra-rpir, tasks edited
+on the main checkout only, milestones as a checklist. The owner dropped Beads
+for its bloat and bugs, accepted one final state and string metadata, and
+chose to adapt kentra-rpir rather than fork. The spike is in
+[backlogmd-rpir-spike.md](backlogmd-rpir-spike.md). The ranking below is the
+step before that decision.
+
 Date: 2026-11-28. Replaces the earlier summary in this file, which assumed the
 control plane was the only writer. Evidence is in the linked reports, the
 spikes on the factory host, and a source check of each tool at its latest
