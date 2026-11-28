@@ -6,19 +6,25 @@ spikes on the factory host and are not repeated in those reports.
 
 ## Conclusion
 
-- **Proposed: Kaneo**, self-hosted, one instance for all projects. It is the
-  smallest thing that gives the owner a good-looking board today and gives the
-  control plane a real API, with nothing for us to build first.
-- **Fallback: Backlog.md** in one tracker checkout per project, written only by
-  the control plane. Pick it if files in git matter more than a ready board;
-  the price is building our own board in the console.
+- **Premise that decides it:** the console is a view over what agents use,
+  not an editing board. Agents change tasks through the control plane; the
+  owner acts through a few console buttons (rank, answer "Waiting on owner",
+  add a task). A tracker's own UI is then a bonus, not a requirement.
+- **Proposed: Backlog.md** in one tracker checkout per project, written only by
+  the control plane. Under the premise it needs the least running: no server,
+  database, login or backup, history from git, and fast JSON for the console's
+  read-only view. It is also the pattern most agent builders use.
+- **Fallback: Kaneo**, self-hosted, one instance for all projects. Pick it if
+  we want a ready, good-looking board after all, or both Done and Cancelled as
+  final states, at the cost of a server with Postgres and its own login.
 - **Not chosen:** Plane (too heavy), Beads (not file-based any more, fixed
   terminal state, invasive), Scrumboy, 4ga Boards, Vikunja, Kanboard and the
   rest (below).
-- **Confidence:** medium. Footprint, states and API were tested hands-on. Nobody
-  has used any of these UIs for real work yet; the owner's look decides.
+- **Confidence:** medium. Footprint, states, JSON output and concurrency were
+  tested hands-on. The read-only view is not built, and the owner has not yet
+  looked at either UI.
 
-## Why Kaneo
+## Kaneo, the fallback
 
 | Need | Kaneo 2.50.0 (measured) |
 |---|---|
@@ -54,7 +60,7 @@ What it gives up:
 - **No modules or cycles**: labels plus dates, as in every light option.
 - Labels are per workspace, not per project.
 
-## Why Backlog.md is the fallback
+## Backlog.md, the proposal
 
 Backlog.md 1.57.4 (MIT, 7.5k stars), tested hands-on:
 
@@ -65,12 +71,12 @@ Backlog.md 1.57.4 (MIT, 7.5k stars), tested hands-on:
 - 12 parallel creates gave no duplicate IDs; a conflicting edit fails with
   "retry" instead of losing data.
 
-Against Kaneo it loses:
+What it gives up, and how the design absorbs it:
 
-- **Only the last state is final.** Done and Cancelled cannot both be; one
-  becomes Done plus a label, or the console treats it as closed.
-- **One board per repo, no login.** The cross-project board, and any board
-  outside localhost, is ours to build in the console.
+- **Only the last state is final.** Done and Cancelled cannot both be; the
+  control plane, which computes readiness itself, treats Cancelled as closed.
+- **One board per repo, no login.** The console's read-only view covers all
+  projects; Backlog.md's own board stays on localhost for quick looks.
 - **Files must stay out of the code worktrees.** On code branches every
   worktree holds its own copy of the board and IDs collide across branches.
   Hence one tracker checkout per project with the control plane as the only
@@ -82,8 +88,8 @@ Almost nobody running agents runs a tracker server. Most drive Beads or
 markdown files (Backlog.md, kanban-md) through a CLI or MCP and look at a
 separate, often home-made board. Orchestrators with a built-in board (Vibe
 Kanban) are fading. See [agentic-boards.md](agentic-boards.md). We differ in
-one way that matters: our console already is the single pane of glass, so a
-server tracker behind the control plane costs us no extra surface.
+one way only: our console is the single pane of glass, so the separate board
+is ours, as a read-only view.
 
 ## Everything evaluated
 
@@ -106,9 +112,9 @@ server tracker behind the control plane costs us no extra surface.
 - Kaneo: RAM under load, MCP, OIDC, upgrades, backup and restore, raising the
   rate limit.
 - Backlog.md: editing in its web board, ID collisions with
-  `checkActiveBranches` off.
+  `checkActiveBranches` off, the control plane as sole writer in practice.
 
 ## Next step
 
-The owner looks at Kaneo (and Backlog.md's board) and picks. The pick then
+The owner looks at Backlog.md's board and Kaneo and picks. The pick then
 answers open question 5 and updates requirements 44–46.
