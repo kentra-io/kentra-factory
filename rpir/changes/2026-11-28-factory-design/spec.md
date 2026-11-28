@@ -87,6 +87,8 @@ conversation. Both drifted after 2026-11-27.
   **(deferred)**. Today they reach projects as the architecture director's
   rules.
 - ADRs. Decisions live in kentra-rpir specs.
+- Per-module glossaries (Matt Pocock's `GLOSSARY.md` idea) **(deferred)**:
+  low priority while the domain is small.
 
 ## Premises
 
@@ -119,70 +121,68 @@ None of these has been checked on the host yet. Reports are in
 3. Markdown in kentra-factory describes the current state only. History lives
    in git and in change folders. The one exception is the kentra-rpir change
    in flight, `2026-11-14-retro-learning-multi-repo`.
-4. Every module of kentra-factory has a `GLOSSARY.md` of its terms. Decisions stay
-   in specs, never in a glossary.
-5. kentra-factory stays public, so nothing that identifies a private host
+4. kentra-factory stays public, so nothing that identifies a private host
    instance goes in (CLAUDE.md). The private instance (homelab) conforms to
    the host spec through its own conformance file. Fresh reviewers check
    public specs for private details before they are committed, and research
    reports move into a change's `research/` only after a privacy scrub.
-6. Anything that must run unattended runs on the host, never on the laptop,
+5. Anything that must run unattended runs on the host, never on the laptop,
    which sleeps.
-7. The projects are `kafka-dq` and `kentra-academy`, each its own repository
+6. The projects are `kafka-dq` and `kentra-academy`, each its own repository
    under `projects/`. Both are to be re-planned as kentra-rpir changes, with
    their earlier material as input **(proposed)**.
 
 ### Organization and task model
 
-8. The work structure is Organization → Project → Task. Every session except
-   the CEO's runs in the scope of one task (see requirement 10).
-9. The board is a project of its own, the **Board** project. Its sessions run
+7. The work structure is Organization → Project → Task. Every session except
+   the CEO's runs in the scope of one task (see requirement 9).
+8. The board is a project of its own, the **Board** project. Its sessions run
    in its tasks.
-10. The CEO works outside tasks, because it ranks them. Its sessions are still
+9. The CEO works outside tasks, because it ranks them. Its sessions are still
    named as tasks, so observability stays uniform.
-11. Dev sessions are tracked too. When the tracker holds no task for the work,
+10. Dev sessions are tracked too. When the tracker holds no task for the work,
    the task is `<project>/<rpir change slug>`.
 
 ### Control plane
 
-12. `factory-control-plane` runs as one Spring Boot service on Java 25 LTS, on
+11. `factory-control-plane` runs as one Spring Boot service on Java 25 LTS, on
     macOS, as the control-plane user's LaunchDaemon (H8, H29). It is not in a
     container.
-13. The control plane is the only process that reads or writes its database
+12. The control plane is the only process that reads or writes its database
     (H31). Ledger entries, budgets and thresholds change only through it. The
     API is the contract; the database schema stays internal.
-14. It serves one API on two listeners (H30):
+13. It serves one API on two listeners (H30):
     - TCP on localhost, for agents, the CLI and scripts: every request needs a
       token, identity headers are ignored and the console UI is not served;
     - a Unix socket, reached only by Tailscale Serve, for the owner's browser.
 
     The engine never listens on the network. Agents reach it only through the
     API, with authentication and role checks.
-15. The owner is identified by the Tailscale Serve identity header (H32), with
+14. The owner is identified by the Tailscale Serve identity header (H32), with
     no login page, cookie or token. A request without the owner's identity is
     refused. The console stays off until H32's checks pass on a real host.
-16. The API is described by OpenAPI. The CLI is Restish behind a `factory`
+15. The API is described by OpenAPI. The CLI is Restish behind a `factory`
     wrapper that presets the localhost URL and sends the session token from
     the environment. Where Restish cannot use the API, the API changes.
-17. The CLI is for agents and scripts. The owner uses the browser.
-18. The console shows the board, projects, tasks and their tracker state,
+16. The CLI is for agents and scripts. The owner uses the browser.
+17. The console shows the board, projects, tasks and their tracker state,
     sessions, usage against the pace line, and resources.
 
 ### Agent identity and tokens
 
-19. When the dispatcher starts a session, it mints, with that OS user's
+18. When the dispatcher starts a session, it mints, with that OS user's
     credential, a short-lived token
     scoped to that session's task and project and puts it in the session's
     environment. Subagents and child processes use the same token.
-20. There are two token kinds:
+19. There are two token kinds:
     - a **project token** acts only on its own task;
     - a **board token** is the only kind that can manage the system.
 
     The API checks the kind on every call. Board tokens exist only under the
     board user (H36).
-21. The board can rank the queue and read spend. No token kind lets it change
+20. The board can rank the queue and read spend. No token kind lets it change
     limits, thresholds or budgets: only the owner can.
-22. Tokens are never passed into containers: containers in the VM can reach
+21. Tokens are never passed into containers: containers in the VM can reach
     host loopback ports, and the token is the only protection on the TCP
     listener. The socket proxy may strip tokens from container environments.
     Real secrets stay out of agent
@@ -191,23 +191,23 @@ None of these has been checked on the host yet. Reports are in
 
 ### Budgets and admission
 
-23. The account's weekly usage percentage is the only hard limit on spend. The
+22. The account's weekly usage percentage is the only hard limit on spend. The
     pace line: `pace = elapsed fraction of the weekly window × 90%`.
     - Admit new background work while weekly % < pace.
     - After a stop, resume only when weekly % < pace − 2%.
     - The window starts at `resets_at`; nobody chooses it.
     - The last 10% of the week is held back for the owner.
-24. No new background work starts while the 5-hour window is above 70%.
-25. No new background session starts:
+23. No new background work starts while the 5-hour window is above 70%.
+24. No new background session starts:
     - while all seats are taken (a concurrency cap);
     - while macOS reports memory pressure;
     - while the cold-start gate is full: at most two sessions start at once
       **(proposed)**.
-26. Stopping means no new admissions, and running work pauses at its next
+25. Stopping means no new admissions, and running work pauses at its next
     milestone boundary. Nothing is killed mid-run.
-27. The thresholds (90%, 2%, 70%) are starting values, and they are
+26. The thresholds (90%, 2%, 70%) are starting values, and they are
     recalibrated weekly against the ledger.
-28. Dev sessions take precedence. A dev session is one the owner started by
+27. Dev sessions take precedence. A dev session is one the owner started by
     hand.
     - It is counted, observed and monitored like any other session, but never
       queued or refused.
@@ -219,14 +219,14 @@ None of these has been checked on the host yet. Reports are in
       notified.
     - How priority is enforced and how the notice reaches the laptop
       **(deferred)**.
-29. The control plane reads usage from three sources:
+28. The control plane reads usage from three sources:
     - every factory session's statusline script, which writes a snapshot
       file of `rate_limits` (available only after the session's first
       response);
     - the Agent SDK `rate_limit_event`;
     - the undocumented OAuth usage endpoint, polled from one place at most
       every few minutes, and only when no session is running.
-30. Spend per project, task and role is an estimate: `ccusage` prices each
+29. Spend per project, task and role is an estimate: `ccusage` prices each
     session's tokens from the local transcripts, giving each session a share
     of the measured weekly percentage. ccusage is for reporting, not
     enforcement. Fable is not part of budgeting; the owner may use it by hand
@@ -234,10 +234,10 @@ None of these has been checked on the host yet. Reports are in
 
 ### Ledger, dispatch and watchdog
 
-31. The ledger records, per session: task, project, session id, OS user,
+30. The ledger records, per session: task, project, session id, OS user,
     state, model, weekly and 5-hour readings at start and end, the ccusage
     share, and the owner's review minutes.
-32. The dispatcher starts background sessions from the top of the queue while
+31. The dispatcher starts background sessions from the top of the queue while
     admission allows, and it stamps each one with its identity:
     - the token;
     - `OTEL_RESOURCE_ATTRIBUTES`;
@@ -247,8 +247,8 @@ None of these has been checked on the host yet. Reports are in
     then the queue in the CEO's order **(proposed)**. A session or process
     with no stamp is attributed by its working directory, then its OS user;
     what remains goes into an "unattributed" bucket.
-33. After the unlock, the factory resumes interrupted work from the ledger.
-34. A watchdog polls the sessions (`claude agents --json --all` every 60
+32. After the unlock, the factory resumes interrupted work from the ledger.
+33. A watchdog polls the sessions (`claude agents --json --all` every 60
     seconds) and alerts on any session that:
     - has been blocked too long;
     - reports working while its transcript has stopped growing;
@@ -256,29 +256,29 @@ None of these has been checked on the host yet. Reports are in
 
     Its remedies are stop, respawn and a supervisor restart. The command, the
     interval, the alerts and the remedies are all **(proposed)**.
-35. The ledger rows link to session transcripts through a session index built
+34. The ledger rows link to session transcripts through a session index built
     from the transcript folders **(proposed)**.
 
 ### Resources and containers
 
-36. The control plane monitors:
+35. The control plane monitors:
     - the host's CPU, memory, swap, macOS memory pressure and thermal state;
     - disk space per volume and per project;
     - processes, grouped by task, project and OS user;
     - containers.
-37. Resource control lives in a `resources` module of the control plane.
+36. Resource control lives in a `resources` module of the control plane.
     - Hard rules are deterministic: collect, enforce caps, apply weights.
     - Agents define signals. When a signal fires, the soft rules ask an agent
       (the CEO, or a later resource-steward role) for a reallocation
       decision, which changes policy; the controller applies it.
     - No agent sits in the control loop.
-38. Workloads almost always run in containers, and container limits are the lever. Control
+37. Workloads almost always run in containers, and container limits are the lever. Control
     stays flexible: protect the host from breaking, without limiting work
     that does not need it.
-39. Containers run in one shared Colima VM owned by the control-plane user
+38. Containers run in one shared Colima VM owned by the control-plane user
     (H37). It is used by project work, dev and the board, which runs its R&D
     in containers.
-40. Every container is attributed to a task. Each task has its own Docker
+39. Every container is attributed to a task. Each task has its own Docker
     socket proxy, which on create:
     - forces the labels `factory.org`, `factory.project`, `factory.task` and
       `factory.session`;
@@ -287,19 +287,19 @@ None of these has been checked on the host yet. Reports are in
 
     The per-task proxy is **(proposed)**: the owner went ahead with it without
     approving it explicitly.
-Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
+Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
 
-41. The proxy allows only an allowlist of API calls and checks request bodies.
+40. The proxy allows only an allowlist of API calls and checks request bodies.
     It refuses escapes: `--privileged`, host network or PID, mounting the
     socket. It does not stop one project's containers from reaching another's.
-42. When a task ends, the control plane removes its containers by label. Ryuk
+41. When a task ends, the control plane removes its containers by label. Ryuk
     is turned off.
-43. The controller never lowers a container's memory limit below its current
+42. The controller never lowers a container's memory limit below its current
     use. The VM disk is trimmed regularly (`fstrim`).
 
 ### Issue tracker
 
-44. Each project's tasks live in a self-hosted, open-source issue tracker on
+43. Each project's tasks live in a self-hosted, open-source issue tracker on
     the host. The tracker is the system of record for tasks.
     - The tracker is project-local. The CEO's global ranking lives in the
       control plane.
@@ -307,22 +307,22 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
       sessions, cost and state.
     - kentra-rpir change folders stay file-based and are linked from their
       task.
-45. The tracker has custom per-project workflow states. Labels never stand in
+44. The tracker has custom per-project workflow states. Labels never stand in
     for states: a task could carry two, and transitions would go unrecorded.
     The control plane reads a task's state to know its stage, which decides
     the next kentra-rpir step; for example, "Waiting on owner" frees a seat.
-46. Where the tracker has no state groups, the control plane maps states to
+45. Where the tracker has no state groups, the control plane maps states to
     groups: backlog, started, done and cancelled.
 
 ### Board
 
-47. The board is the CEO plus the directors. It runs as its own OS user
+46. The board is the CEO plus the directors. It runs as its own OS user
     (H36).
     - A board member has a persistent identity: a folder holding memory, rules
       and a backlog.
     - Each wake-up is a fresh session, on a schedule or on an event. No board
       member is a long-running process.
-48. The CEO ranks one global queue holding every director's and project
+47. The CEO ranks one global queue holding every director's and project
     lead's tasks.
     - It ranks; it does not decide yes or no or split budgets.
     - Its inputs are a ledger table built by scripts:
@@ -336,10 +336,10 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
     - The CEO cannot do project work. It writes only the ranking (through the
       control plane), its own folder and the project registry.
     - It aligns with the owner in a metered weekly conversation.
-49. The first directors are architecture and product. Security, documentation,
+48. The first directors are architecture and product. Security, documentation,
     UI/UX and content follow when there is work for them and the ledger shows
     the board earns its share.
-50. Each director owns:
+49. Each director owns:
     - a folder with a capped `MEMORY.md`;
     - a decision log;
     - a backlog;
@@ -347,13 +347,13 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
       changes them), the director's own policy below, published as a skill or
       as rules files that project leads load. Where possible, a policy
       becomes a code gate rather than a prompt.
-51. Each director spends a fixed allocation on R&D: following the field,
+50. Each director spends a fixed allocation on R&D: following the field,
     evaluating skills and tuning its agents.
     - R&D must deliver an eval-backed change or retire a skill whose gain is
       zero. R&D that delivers nothing shrinks.
     - The allocation changes on a rule (for example monthly), based on lagged
       signals agents cannot write. The CEO proposes and the owner confirms.
-52. Each project has one project lead, which merges product owner and tech
+51. Each project has one project lead, which merges product owner and tech
     lead.
     - It runs kentra-rpir the way the owner does: plan, implement, review and
       retro. Intent questions go to the product director or the owner; the
@@ -368,12 +368,12 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
     - Precedence: the owner's rules, then architecture on structure and
       product on scope, then the CEO, then the owner.
     - Compliance is checked at kentra-rpir's joint review.
-53. Project work is kentra-rpir changes. kentra-rpir's worktrees and
+52. Project work is kentra-rpir changes. kentra-rpir's worktrees and
     integration branch are the merge queue. A worker that needs a file outside
     its milestone's scope files a scope request, enforced by a pre-commit
     hook, and every fleet agent has a "vent" tool that writes to the owning
     role's inbox **(proposed)**.
-54. The owner's review time is the scarcest budget, and it is metered.
+53. The owner's review time is the scarcest budget, and it is metered.
     Directors need different amounts of it. The owner talks mostly to the
     board, gives directors feedback directly, and gives ad hoc feedback on
     project results, code and non-code (design, budget allocation):
@@ -386,20 +386,20 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
       more agreement earns more autonomy;
     - the owner labels 10–20 outputs once to calibrate a director's grader,
       which samples the owner less once agreement passes about 80%.
-55. Any content that came from a project is treated as untrusted when it
+54. Any content that came from a project is treated as untrusted when it
     reaches the board: reports, vault notes, tracker comments and transcripts.
     How the board guards against it is settled in the board's design
     **(deferred)** (host spec, Not covered).
 
 ### Evals and self-improvement
 
-56. Self-improvement replaces rules and skills and never grows them without
+55. Self-improvement replaces rules and skills and never grows them without
     bound.
     - At the cap, every addition is paired with a removal at least as large:
       the lowest value per token, archived, not deleted.
     - The owner accepts or rejects each pair.
     - Replacements are small edits.
-57. A skill is evaluated only when it targets a measured pain. Pain comes from
+56. A skill is evaluated only when it targets a measured pain. Pain comes from
     sources agents cannot write: retro findings, reverts and follow-up fixes,
     recurring review findings, ledger cost hotspots, vent entries and owner
     feedback.
@@ -414,7 +414,7 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
       allocation.
     - Every installed skill is re-evaluated on each model upgrade, and removed
       when its gain reaches zero.
-58. Directors design cases, run trials and propose changes. The oracle stays
+57. Directors design cases, run trials and propose changes. The oracle stays
     outside their write access:
     - held-out cases under the eval user (H34);
     - a blind grader that runs after the agent exits, calibrated against the
@@ -425,11 +425,11 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
 
     An eval of fewer than about 20 tasks can only veto. Every owner label
     becomes a frozen eval case.
-59. `factory-evals` is a standalone module. The board uses it but cannot
+58. `factory-evals` is a standalone module. The board uses it but cannot
     write to it; changes go through the owner.
-60. kentra-rpir's retro and fresh verifiers are part of the process, and
+59. kentra-rpir's retro and fresh verifiers are part of the process, and
     retro findings feed the pain sources.
-61. The bounded improve loop extends kentra-rpir's improve loop: a token
+60. The bounded improve loop extends kentra-rpir's improve loop: a token
     budget per agent in `rpir/config.yaml`, usage counts per component tagged
     by the retro, and a per-agent regression suite of 20–50 real past
     failures **(proposed)**.
@@ -438,15 +438,15 @@ Requirements 41–43 are runtime rules from the Colima spike **(proposed)**.
 
 Placing these inside kentra-rpir is **(proposed)**.
 
-62. A per-project `prove` command: build, types, lint, tests and anti-slop
+61. A per-project `prove` command: build, types, lint, tests and anti-slop
     lint **(proposed)**.
     - The implementer cannot edit it.
     - It runs from a Stop hook, and again at the merge gate outside the
       worktree.
     - It writes hashed receipts.
-63. An oracle lock fails any test deletion, skip or weakening that has no
+62. An oracle lock fails any test deletion, skip or weakening that has no
     waiver. Refactors get a "did it actually change" audit **(proposed)**.
-64. A reviewer built from single-focus specialists:
+63. A reviewer built from single-focus specialists:
     - it records dismissals, and requires proof for findings and dismissals
       alike;
     - a separate verifier checks each finding before it is posted;
@@ -456,14 +456,14 @@ Placing these inside kentra-rpir is **(proposed)**.
     - the number of reviewers scales with the size of the change;
     - it follows a "what not to flag" list and reports few findings;
     - how often its findings are addressed is tracked.
-65. `policy.yml` tiers decide what may merge on green gates plus agent review
+64. `policy.yml` tiers decide what may merge on green gates plus agent review
     (docs, tests, gated leaf code), and what needs the owner (shared
     infrastructure, auth, secrets, the harness, CEO or budget logic)
     **(proposed)**.
 
 ### Memory and knowledge
 
-66. Memory is one git repository of plain Markdown, which the owner opens on
+65. Memory is one git repository of plain Markdown, which the owner opens on
     the laptop as an Obsidian vault (Obsidian Git).
     - Layout: `org/`, `heads/<role>/`, `projects/<slug>/` and
       `agents/<slug>/`, each with a capped `MEMORY.md` that its owner
@@ -477,7 +477,7 @@ Placing these inside kentra-rpir is **(proposed)**.
     - A nightly job per role consolidates notes.
     - Sync is git only: no Obsidian Sync mixed with git, and no Syncthing or
       iCloud for agent-edited files.
-67. Memory is a board capability, kept in `factory-board`. It becomes a
+66. Memory is a board capability, kept in `factory-board`. It becomes a
     `factory-memory` module only if real mechanism is adopted. Whether project
     leads also need memory is open. Memory research waits for the board
     design **(deferred)**: that design first writes what board memory must
@@ -486,7 +486,7 @@ Placing these inside kentra-rpir is **(proposed)**.
 
 ### Research tool
 
-68. Each director has a fixed allocation for a research tool: a scheduled
+67. Each director has a fixed allocation for a research tool: a scheduled
     crawl of recent industry sources (HN, Reddit through an archive, chosen
     YouTube channels, papers).
     - It produces a short digest. Each item enters the director's backlog or
@@ -498,22 +498,17 @@ Placing these inside kentra-rpir is **(proposed)**.
 
 ```
 kentra-factory/
-  factory-host-spec/         host contract (exists; gets a GLOSSARY.md)
+  factory-host-spec/         host contract (exists)
   factory-control-plane/
     spec.md                  module spec: the control plane as it is now
-    GLOSSARY.md
     console-service/         Spring Boot app, Spring Modulith modules:
                                ledger, queue, admission, dispatcher, watchdog,
                                resources, auth, api
     console-ui/              the web console
     cli/                     the `factory` wrapper around Restish, its config
-  factory-board/
-    GLOSSARY.md
-                             CEO and director definitions, memory layout,
+  factory-board/             CEO and director definitions, memory layout,
                              rules packs, ranking prompts
-  factory-evals/
-    GLOSSARY.md
-                             holdout cases, graders, scoring
+  factory-evals/             holdout cases, graders, scoring
   rpir/changes/<date>-<slug>/  change folders
   projects/                  gitignored project clones
   homelab/                   gitignored private instance
@@ -569,13 +564,6 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   A change spec is the dated record of one piece of work. Not taken: ADRs (the
   owner does not want to maintain them). Whether a separate decision log is
   kept as well is open (Open question 13).
-- **A glossary per module** follows the format of Matt Pocock's
-  domain-modeling skill without its ADR half: one or two sentences per term,
-  an `_Avoid_:` line and bold cross-references. Each term has one home, and
-  each module's CLAUDE.md imports its glossary. Written by hand now; automated
-  in kentra-rpir if a retro shows it pays off. A `GLOSSARY-MAP.md` at the
-  umbrella root lists where each term lives, each glossary is capped at
-  about 60 terms, and retros flag drift **(proposed details)**.
 - **Native Claude Code only:** CLAUDE.md, `.claude/skills/`, plugins through
   the catalog. No `AGENTS.md`, no `.agents/` and no `skills-lock.json` (the
   `npx skills` installer would recreate `.agents/`). kentra-rpir's skills
@@ -740,7 +728,7 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   limits and monitoring.
 - **Proxy hardening.** The prototype proxy was bypassed by a URL-encoded path
   and by mounting the Docker socket, hence the allowlist and body checks
-  (requirement 41).
+  (requirement 40).
 
 ### Issue tracker
 
@@ -858,7 +846,7 @@ These are the owner's to settle before `status: agreed`.
    Is MCP in scope for the first control-plane change?
 5. **The tracker:** Plane, Vikunja or Kanboard. Also: stop the Huly and
    OpenProject POCs (about 5 GiB together)? Add a Forgejo POC?
-6. **Glossary terms.** Which terms from the earlier draft survive the Task
+6. **Concepts from the earlier draft.** Which terms from the earlier draft survive the Task
    model: Attempt, Seat, Window, Reading, Pace line, Hold, Share, Supervisor?
    And does a task have attempts or stages?
 7. **The dev-session token:** a `factory session start <task>` wrapper, or a
