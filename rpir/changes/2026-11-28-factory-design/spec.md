@@ -277,7 +277,8 @@ None of these has been checked on the host yet. Reports are in
     that does not need it.
 38. Containers run in one shared Colima VM owned by the control-plane user
     (H37). It is used by project work, dev and the board, which runs its R&D
-    in containers.
+    in containers. The VM's disk, with every image and Docker volume, lives
+    on the encrypted data volume (H12, H37).
 39. Every container is attributed to a task. Each task has its own Docker
     socket proxy, which on create:
     - forces the labels `factory.org`, `factory.project`, `factory.task` and
