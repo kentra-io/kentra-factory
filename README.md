@@ -2,9 +2,17 @@
 
 The umbrella repo for kentra's agent software factory: Claude Code as the
 runtime, kentra-rpir as the process every change runs through, and the modules
-that let a fleet of agents on a dedicated Mac mini work on projects under
-budgets. Each module is its own repository, included here as a git submodule.
+that let a fleet of agents work on projects under budgets.
 Agent-facing conventions are in [`CLAUDE.md`](./CLAUDE.md).
+
+## What it is built for
+
+One dedicated host running the whole factory on **one Claude Code
+subscription**. The host is built for a home lab (a Mac mini); a VPS can work.
+Every budget rule assumes a single subscription: the factory paces itself
+against that account's weekly and 5-hour usage and leaves room for the owner's
+own sessions. Other setups, such as several subscriptions, API billing or a
+cluster, are not supported. The design is tailored to this one case.
 
 ## Modules
 
