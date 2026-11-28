@@ -16,3 +16,6 @@ projects/
 
 # Retro transcript archives (large; working copies for retros, not repo history)
 homelab/
+
+# kentra-rpir local state
+rpir/**/.local/
