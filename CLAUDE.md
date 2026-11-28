@@ -1,22 +1,31 @@
 # kentra-factory
 
-The umbrella repo of the agent software factory. It holds no code of its own:
-each module is a separate repository included as a git submodule, and each
-project the factory works on is a clone under `projects/`. The module list and
-versions are in [`README.md`](./README.md).
+The umbrella repo of the agent software factory. It holds two kinds of
+module, listed with their versions in [`README.md`](./README.md), and each
+project the factory works on is a clone under `projects/`.
 
-## Modules are separate repositories
+## Modules
 
-- Every reusable module lives in its own repo, added here as a submodule. This
-  repo wraps modules; it never absorbs their code. Work on a module happens in
-  its own repo, which is where its changes, tests and releases live.
-- **Neutral mechanism, branded methodology.** A module that is reusable outside
-  kentra stays unbranded and MIT (`milestoned-plan-dag`). The `kentra-` prefix
-  marks kentra's own process and composition (`kentra-rpir`, the catalog).
-- A module ships its own spec, tests and release process.
-  `milestoned-plan-dag` is the reference shape.
-- After a module's commit is pushed, bump its submodule pointer here in a
-  separate commit.
+- **Reusable modules are separate repositories,** included here as git
+  submodules: `kentra-rpir`, `milestoned-plan-dag`, `kentra-skills` and the
+  catalog. Work on one happens in its own repo, where its changes, tests and
+  releases live. After its commit is pushed, bump the submodule pointer here
+  in a separate commit.
+- **`factory-*` modules are directories in this repo.** They are coupled to
+  the factory and released with it: `factory-host-spec` now, the control plane,
+  board and evals later.
+- **Neutral mechanism, branded methodology.** A module reusable outside kentra
+  stays unbranded and MIT (`milestoned-plan-dag`). The `kentra-` prefix marks
+  kentra's own process and composition (`kentra-rpir`, the catalog).
+- Every module ships its own spec and tests. `milestoned-plan-dag` is the
+  reference shape for a released tool.
+
+## Public repository
+
+This repo is public. Nothing that identifies a private host instance goes in:
+no usernames, hostnames, tailnet names, addresses or home paths. A private
+instance lives in a gitignored directory and conforms to `factory-host-spec`
+through its own conformance file.
 
 ## Projects
 

@@ -22,12 +22,13 @@ cluster, are not supported. The design is tailored to this one case.
 | [`milestoned-plan-dag`](./milestoned-plan-dag/) | YAML plan format (a DAG of verifiable milestones), its Go CLI and its authoring skill | 0.5.0 |
 | [`kentra-skills`](./kentra-skills/) | Architecture skills: `java-hexagonal`, `testcontainers-java`, `subagent-workflow` | |
 | [`kentra-agentic-plugins`](./kentra-agentic-plugins/) | The plugin catalog: one `marketplace.json` listing each plugin by its repo | |
+| [`factory-host-spec`](./factory-host-spec/) | Specification of the dedicated host: OS users and their boundaries, the encrypted data volume and its SSH unlock, remote access, secrets, services and restart behaviour. A private instance proves it conforms with `scripts/check-conformance.sh` | |
 
-Planned, not started: `controls` (the factory's ledger, queue, usage-based
-admission and watchdog) and `board` (the CEO and director agents). The factory
-design is `homelab/docs/architecture.md`. `homelab/` is a private repository
-(`kentra-io/homelab`), cloned here but gitignored; it also documents the Mac
-mini.
+Planned, not started, each a `factory-*` directory here:
+`factory-control-plane` (a Spring Boot service with the ledger, queue,
+usage-based admission, watchdog and resource monitoring, plus the web console,
+an API and a CLI), `factory-board` (the CEO and director agents) and
+`factory-evals` (holdout cases, graders and scoring).
 
 ## Projects
 
