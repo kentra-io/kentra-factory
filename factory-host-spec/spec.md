@@ -32,10 +32,12 @@ conformance file says how.
 | `<socket-args>` | The arguments with which the control plane's build binds the console to `<socket-path>` |
 | `<owner-login>` | The owner's Tailscale login |
 | `<tailnet>` | The tailnet's MagicDNS suffix |
+| `<workspace-path>` | The one host path mounted into the container VM, on the data volume |
 | `<research-user>`, `<eval-user>` | The planned users of H33 and H34 |
 
 `$DATA` below means `/Volumes/<data-volume>`. `<socket-path>` means
-`$DATA/home/<control-user>/run/console.sock`.
+`$DATA/home/<control-user>/run/console.sock`. `<colima-home>` means
+`$DATA/home/<control-user>/colima`.
 
 A `Verify` heading says when the volume must be unlocked or locked; checks
 that read homes on `$DATA` need it unlocked.
@@ -763,6 +765,35 @@ sudo -u <agent-user> curl -s -o /dev/null -w '%{http_code}\n' https://<host>.<ta
 [laptop] Open `https://<host>.<tailnet>` in a browser signed in to Tailscale:
 the console shows the owner.
 
+### H37. One container VM, owned by the control-plane user
+
+- Containers run in one Colima VM (`vz` virtualisation), shared by project
+  work, `<dev-user>` and `<board-user>`.
+- It runs as the LaunchDaemon `<label-prefix>.colima` under `<control-user>`
+  and follows H23 to H25. `COLIMA_HOME` and `LIMA_HOME` are under
+  `<colima-home>`, so the VM disk, images and volumes are on the data volume.
+- The VM mounts no host path except `<workspace-path>`.
+- Only `<control-user>` can open the raw Docker socket. Other users get only
+  the sockets the control plane hands out.
+
+Why: Docker is for development (Testcontainers dependencies, the board's
+R&D). One VM keeps resources in one pool. Without mounts, containers see no
+host files. The raw socket controls every container, so it stays with the
+control plane. Accepted: containers of different projects and of the board
+can reach each other; the board keeps nothing sensitive in containers.
+Containers can reach the host's loopback ports, so H30's socket-only console
+matters here too. Not yet tested on a host: the LaunchDaemon start after the
+unlock, and the VM across a lock and unlock of the data volume.
+
+Verify (volume unlocked):
+
+```sh
+plutil -extract UserName raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # <control-user>
+sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima status  # running, vz
+sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima ssh -- findmnt -t virtiofs  # only <workspace-path>
+for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" test -r <colima-home> && echo "$u can read"; done  # prints nothing
+```
+
 ## Planned users
 
 ### H33. Research user
@@ -827,3 +858,4 @@ sudo -u <agent-user> test -r $DATA/home/<eval-user> && echo readable  # prints n
 | Claude Code (cask `claude-code`) | The version in the conformance file | Exact | The agents and the owner's sessions (H4, H26); needs `claude auth status` and `claude setup-token` |
 | JDK (formula `openjdk@25`) | 25 (LTS) | Newest compatible 25.x; the control plane's build sets the exact release | Runs the Spring Boot control plane (H29) |
 | Spring Boot | Set by the control plane's build | Exact | The control plane service (H29) |
+| colima (formula, with lima and the docker CLI) | Current release | Newest compatible | The container VM (H37) |

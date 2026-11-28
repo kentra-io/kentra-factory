@@ -43,6 +43,7 @@ Status is one of `met`, `pending`, `not applicable`.
 | H30 |  | Localhost only: | |
 | H31 |  | The control plane owns its database: | |
 | H32 |  | Web console through Tailscale Serve: | |
+| H37 |  | One container VM, owned by the control-plane user: | |
 | H33 |  | Research user: | |
 | H34 |  | Eval user: | |
 
