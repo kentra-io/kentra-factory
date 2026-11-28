@@ -16,6 +16,7 @@ Status is one of `met`, `pending`, `not applicable`.
 | H5 |  | Admin user: | |
 | H6 |  | Dev user: | |
 | H7 |  | Agent user: | |
+| H36 |  | Board user: | |
 | H8 |  | Control-plane user: | |
 | H9 |  | Homes are private: | |
 | H10 |  | Permission prompts skipped, OS users as the boundary: | |

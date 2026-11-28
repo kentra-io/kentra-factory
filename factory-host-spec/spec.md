@@ -19,7 +19,8 @@ conformance file says how.
 | `<host>` | The host's Tailscale and local hostname |
 | `<admin-user>` | The admin user |
 | `<dev-user>` | The owner's interactive user |
-| `<agent-user>` | The user that runs the agents |
+| `<agent-user>` | The user that runs the agents' project work |
+| `<board-user>` | The user that runs the board |
 | `<control-user>` | The user that runs the control plane |
 | `<data-volume>` | The name of the encrypted APFS data volume |
 | `<volume-uuid>` | That volume's APFS volume UUID |
@@ -54,7 +55,7 @@ Verify:
 ```sh
 uname -m                # arm64
 sw_vers -productVersion # 27 or later
-dscl . -list /Users UniqueID | awk '$2 >= 500'  # only the users of H5 to H8 (and H33, H34 once in force)
+dscl . -list /Users UniqueID | awk '$2 >= 500'  # only the users of H5 to H8 and H36 (and H33, H34 once in force)
 ls /Library/LaunchDaemons /Library/LaunchAgents   # only factory, Tailscale and the jobs listed in the conformance file
 ```
 
@@ -83,7 +84,7 @@ Why: iCloud Keychain would sync the owner's passwords onto the agent machine.
 Verify:
 
 ```sh
-for u in <admin-user> <dev-user> <agent-user> <control-user>; do
+for u in <admin-user> <dev-user> <agent-user> <board-user> <control-user>; do
   sudo -H -u "$u" defaults read MobileMeAccounts Accounts 2>/dev/null || echo "$u: none"
 done   # every user prints "none" or an empty list
 system_profiler SPHardwareDataType | grep 'Activation Lock'  # Disabled
@@ -100,8 +101,10 @@ split the figures and the limits.
 Verify (volume unlocked):
 
 ```sh
-for u in <dev-user> <agent-user>; do sudo -u "$u" -i claude auth status; done  # the same account for both
-sudo -u <agent-user> -i sh -c 'CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/secrets/claude-oauth-token) claude auth status'  # the same account
+for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" -i claude auth status; done  # the same account for all
+for u in <agent-user> <board-user>; do
+  sudo -u "$u" -i sh -c 'CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/secrets/claude-oauth-token) claude auth status'  # the same account
+done
 sudo grep -rl 'sk-ant-api' $DATA/home/*/secrets   # prints nothing: no API key of another account
 ```
 
@@ -145,8 +148,8 @@ dsmemberutil checkmembership -U <dev-user> -G admin  # user is not a member of t
 
 ### H7. Agent user
 
-- `<agent-user>` is a standard user that runs the board, the project leads and
-  the workers.
+- `<agent-user>` is a standard user that runs the project work: the project
+  leads and the workers. It never runs the board (H36).
 - Its home is `$DATA/home/<agent-user>`, mode 700.
 - It cannot write to `/opt/homebrew`, `/Library/LaunchDaemons`,
   `/etc/sudoers.d`, `/usr/local/bin`, `/usr/local/libexec`, `unlock` or
@@ -166,6 +169,38 @@ for d in /opt/homebrew /Library/LaunchDaemons /etc/sudoers.d /usr/local/bin /usr
   sudo -u <agent-user> test -w "$d" && echo "writable: $d"
 done   # prints nothing
 sudo -l -U <agent-user>   # not allowed to run sudo
+```
+
+### H36. Board user
+
+- `<board-user>` is a standard user that runs the board: the CEO and the
+  directors. Only it holds the board's control-plane credentials, which
+  manage the system; `<agent-user>` holds only credentials scoped to project
+  work.
+- Its home is `$DATA/home/<board-user>`, mode 700.
+- It has the same limits as `<agent-user>` in H7: no write access to the
+  tools, services or privileges listed there, and no `sudo` rights.
+- `<agent-user>` cannot read its files or the environment of its processes.
+- No key that an agent uses is authorized for it (H17).
+
+Why: the boundary between project work and managing the system is the
+control plane's main security boundary, and the OS user is what holds it. On
+macOS a process can read the environment of any other process of the same
+user (`ps eww`), so a board credential held by `<agent-user>`, in a file or in
+a session's environment, would be readable by every project agent.
+
+Verify (volume unlocked, the last line while the board runs):
+
+```sh
+dscl . -read /Users/<board-user> NFSHomeDirectory     # $DATA/home/<board-user>
+dsmemberutil checkmembership -U <board-user> -G admin # user is not a member of the group
+for d in /opt/homebrew /Library/LaunchDaemons /etc/sudoers.d /usr/local/bin /usr/local/libexec \
+         /usr/local/bin/unlock /usr/local/libexec/start-factory-services; do
+  sudo -u <board-user> test -w "$d" && echo "writable: $d"
+done   # prints nothing
+sudo -l -U <board-user>   # not allowed to run sudo
+sudo -u <agent-user> test -x $DATA/home/<board-user> && echo "agent can enter"  # prints nothing
+sudo -u <agent-user> ps eww -U <board-user> | grep -c 'HOME='  # 0: no environment visible
 ```
 
 ### H8. Control-plane user
@@ -201,8 +236,10 @@ stat -f '%Sp %Su %N' /Users/<admin-user> $DATA/home/*  # drwx------ and the matc
 
 ### H10. Permission prompts skipped, OS users as the boundary
 
-- Every agent runs with `--dangerously-skip-permissions`, as `<agent-user>`.
-- Claude Code with that flag runs only as `<agent-user>` or `<dev-user>`,
+- Every agent runs with `--dangerously-skip-permissions`, as `<agent-user>`
+  or, for the board, `<board-user>`.
+- Claude Code with that flag runs only as `<agent-user>`, `<board-user>` or
+  `<dev-user>`,
   never as `<admin-user>`, `<control-user>` or root.
 
 Why: with no prompts, the user an agent runs as is the only limit on what it
@@ -213,8 +250,8 @@ Verify, while agents run:
 
 ```sh
 ps -axo user=,command= | grep -- '--dangerously-skip-permissions' | grep -v grep | awk '{print $1}' | sort -u
-# only <agent-user> and <dev-user>
-pgrep -lfu <agent-user> claude | grep -v -- --dangerously-skip-permissions  # prints nothing
+# only <agent-user>, <board-user> and <dev-user>
+for u in <agent-user> <board-user>; do pgrep -lfu "$u" claude | grep -v -- --dangerously-skip-permissions; done  # prints nothing
 sudo grep -l bypassPermissions /Users/<admin-user>/.claude/settings.json /var/root/.claude/settings.json 2>/dev/null  # prints nothing
 ```
 
@@ -243,7 +280,8 @@ stat -f '%Sp %Su:%Sg' /usr/local/libexec/start-factory-services  # -rwxr-xr-x ro
 ### H12. Encrypted data volume
 
 - One encrypted APFS volume, `<data-volume>`, holds the homes of
-  `<dev-user>`, `<agent-user>` and `<control-user>`, every secret, and all
+  `<dev-user>`, `<agent-user>`, `<board-user>` and `<control-user>`, every
+  secret, and all
   agent configuration and state.
 - Ownership is enabled on it.
 - `$DATA` and `$DATA/home` are `root:wheel`, mode 755.
@@ -369,7 +407,8 @@ Key expiry: [manual] the Tailscale admin console shows `<host-tag>` and
 
 - Remote Login is on.
 - Password and keyboard-interactive login are off.
-- Only `<admin-user>`, `<dev-user>` and `<agent-user>` may log in over SSH.
+- Only `<admin-user>`, `<dev-user>`, `<agent-user>` and `<board-user>` may log
+  in over SSH.
 - Authorized keys are only root-owned files in
   `/etc/ssh/authorized_keys/<user>`, outside the data volume, so login works
   before the unlock. sshd reads no key file in a user's home.
@@ -382,7 +421,8 @@ Key expiry: [manual] the Tailscale admin console shows `<host-tag>` and
 Why: keys cannot be guessed, and the owner must be able to log in to unlock
 the volume that holds the users' homes. A key file in a home could be changed
 by its user, so an agent could add a key and keep a login. An agent's key on
-the admin user would lead from that agent to root.
+the admin user would lead from that agent to root, and on the board user
+from project work to the board's credentials.
 
 Verify:
 
@@ -390,11 +430,11 @@ Verify:
 sudo systemsetup -getremotelogin   # Remote Login: On
 sudo sshd -T | grep -iE '^(passwordauthentication|kbdinteractiveauthentication|allowusers|authorizedkeysfile) '
 # passwordauthentication no, kbdinteractiveauthentication no,
-# allowusers <admin-user> <dev-user> <agent-user>,
+# allowusers <admin-user> <dev-user> <agent-user> <board-user>,
 # authorizedkeysfile /etc/ssh/authorized_keys/%u
 ls -l /etc/ssh/authorized_keys     # root wheel, -rw-r--r--
 ssh-keygen -lf /etc/ssh/authorized_keys/<admin-user>  # only the owner fingerprints in the conformance file
-grep -c restrict /etc/ssh/authorized_keys/<admin-user>  # 0
+grep -c restrict /etc/ssh/authorized_keys/<admin-user> /etc/ssh/authorized_keys/<board-user>  # 0 for both
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate  # the state in the conformance file
 ```
 
@@ -487,7 +527,7 @@ decide who reads it.
 Verify (volume unlocked):
 
 ```sh
-for u in <dev-user> <agent-user> <control-user>; do
+for u in <dev-user> <agent-user> <board-user> <control-user>; do
   d=$DATA/home/$u/secrets
   sudo test -d "$d" || echo "missing: $d"
   sudo find "$d" \( -type d ! -perm 700 \) -o \( -type f ! -perm 600 \) -o ! -user "$u"
@@ -533,9 +573,9 @@ Verify (the last line with the volume locked):
 ```sh
 ls -l /Library/LaunchDaemons/<label-prefix>.*.plist  # root wheel, -rw-r--r--
 for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do plutil -extract UserName raw "$f"; plutil -extract WorkingDirectory raw "$f"; done
-# every UserName is <agent-user> or <control-user>
+# every UserName is <agent-user>, <board-user> or <control-user>
 # after a restart, before unlock:
-pgrep -lu <agent-user>; pgrep -lu <control-user>   # prints nothing
+pgrep -lu <agent-user>; pgrep -lu <board-user>; pgrep -lu <control-user>   # prints nothing
 ```
 
 ### H24. Services restart when they exit
@@ -585,7 +625,7 @@ Verify (volume unlocked):
 
 ```sh
 /opt/homebrew/bin/claude --version   # the pinned version
-for u in <dev-user> <agent-user>; do
+for u in <dev-user> <agent-user> <board-user>; do
   sudo -H -u "$u" zsh -lc 'which -a claude'                      # only /opt/homebrew/bin/claude
   sudo plutil -extract env.DISABLE_AUTOUPDATER raw $DATA/home/$u/.claude/settings.json  # 1
   sudo plutil -extract cleanupPeriodDays raw $DATA/home/$u/.claude/settings.json        # the recorded value
@@ -672,7 +712,7 @@ sudo test -S <socket-path> && echo socket               # socket
 
 - The database is `<db-path>`, under `$DATA/home/<control-user>`, owned by
   `<control-user>`, mode 600.
-- `<agent-user>` and `<dev-user>` cannot read or write it.
+- `<agent-user>`, `<board-user>` and `<dev-user>` cannot read or write it.
 - Ledger entries and budget thresholds change only through the control
   plane. That is the control plane's design, not a host requirement, and is
   not checked here.
@@ -683,7 +723,7 @@ must not be able to edit either.
 Verify:
 
 ```sh
-for u in <agent-user> <dev-user>; do sudo -u "$u" test -x $DATA/home/<control-user> && echo "$u can enter"; done  # prints nothing
+for u in <agent-user> <board-user> <dev-user>; do sudo -u "$u" test -x $DATA/home/<control-user> && echo "$u can enter"; done  # prints nothing
 sudo stat -f '%Sp %Su' <db-path>   # -rw------- <control-user>
 ```
 
@@ -777,7 +817,7 @@ sudo -u <agent-user> test -r $DATA/home/<eval-user> && echo readable  # prints n
 | Tailscale client (laptop, cask `tailscale-app`) | Current release | Newest compatible | Reaches the host over the tailnet (H27) |
 | mosh (host and laptop) | Current release | Newest compatible | Sessions that survive network changes (H18) |
 | tmux | Current release | Newest compatible | Persistent sessions (H18) |
-| gh | Current release | Newest compatible | GitHub access for the dev and agent users (H21, H22) |
+| gh | Current release | Newest compatible | GitHub access for the dev, agent and board users (H21, H22) |
 | Claude Code (cask `claude-code`) | The version in the conformance file | Exact | The agents and the owner's sessions (H4, H26); needs `claude auth status` and `claude setup-token` |
 | JDK (formula `openjdk@25`) | 25 (LTS) | Newest compatible 25.x; the control plane's build sets the exact release | Runs the Spring Boot control plane (H29) |
 | Spring Boot | Set by the control plane's build | Exact | The control plane service (H29) |

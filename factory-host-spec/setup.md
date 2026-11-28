@@ -215,11 +215,11 @@ deleteVolume <volume-device>`; an erased external drive cannot be restored.
    sudo mkdir -p $DATA/home && sudo chown root:wheel $DATA $DATA/home && sudo chmod 755 $DATA $DATA/home
    ```
 
-2. **[host:sudo]** Create `<dev-user>` and `<agent-user>`. Each password is
-   random and not stored; both log in by SSH key only:
+2. **[host:sudo]** Create `<dev-user>`, `<agent-user>` and `<board-user>`.
+   Each password is random and not stored; all log in by SSH key only:
 
    ```sh
-   for u in <dev-user> <agent-user>; do
+   for u in <dev-user> <agent-user> <board-user>; do
      sudo sysadminctl -addUser "$u" -fullName "$u" -password "$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)" -home "$DATA/home/$u" -shell /bin/zsh
      sudo mkdir -p "$DATA/home/$u" && sudo chown "$u":staff "$DATA/home/$u" && sudo chmod 700 "$DATA/home/$u"
      echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' | sudo tee "$DATA/home/$u/.zshenv" >/dev/null
@@ -246,19 +246,20 @@ deleteVolume <volume-device>`; an erased external drive cannot be restored.
 
    ```sh
    ssh-keygen -lf ~/.ssh/authorized_keys   # only the owner's laptop key
-   printf 'AuthorizedKeysFile /etc/ssh/authorized_keys/%%u\nAllowUsers <admin-user> <dev-user> <agent-user>\n' | sudo tee /etc/ssh/sshd_config.d/keys-location.conf
+   printf 'AuthorizedKeysFile /etc/ssh/authorized_keys/%%u\nAllowUsers <admin-user> <dev-user> <agent-user> <board-user>\n' | sudo tee /etc/ssh/sshd_config.d/keys-location.conf
    sudo mkdir -p /etc/ssh/authorized_keys
-   for u in <admin-user> <dev-user> <agent-user>; do sudo cp ~/.ssh/authorized_keys /etc/ssh/authorized_keys/$u; done
+   for u in <admin-user> <dev-user> <agent-user> <board-user>; do sudo cp ~/.ssh/authorized_keys /etc/ssh/authorized_keys/$u; done
    sudo chown -R root:wheel /etc/ssh/authorized_keys && sudo chmod 755 /etc/ssh/authorized_keys && sudo chmod 644 /etc/ssh/authorized_keys/*
    sudo sshd -t
    ```
 
    Record the fingerprints of the `<admin-user>` file in the conformance file.
    A key that an agent uses gets the prefix `restrict,pty` and goes in the
-   `<dev-user>` and `<agent-user>` files only, never the `<admin-user>` file
-   (H17).
+   `<dev-user>` and `<agent-user>` files only, never the `<admin-user>` or
+   `<board-user>` file (H17, H36).
 5. **[laptop]** Test every login: `ssh <admin-user>@<host>`,
-   `ssh <dev-user>@<host>`, `ssh <agent-user>@<host>`.
+   `ssh <dev-user>@<host>`, `ssh <agent-user>@<host>`,
+   `ssh <board-user>@<host>`.
 
 Rollback: 7.2 and 7.3 `sudo sysadminctl -deleteUser <user>`, then
 `sudo rm -r $DATA/home/<user>`. 7.4 `sudo rm
@@ -271,7 +272,7 @@ Rollback: 7.2 and 7.3 `sudo sysadminctl -deleteUser <user>`, then
 1. **[host:sudo]**
 
    ```sh
-   for u in <dev-user> <agent-user> <control-user>; do
+   for u in <dev-user> <agent-user> <board-user> <control-user>; do
      sudo install -d -o "$u" -g staff -m 700 "$DATA/home/$u/secrets"
    done
    ```
@@ -347,13 +348,13 @@ Rollback: `sudo rm /usr/local/bin/unlock /usr/local/libexec/start-factory-servic
    /opt/homebrew/bin/claude --version
    ```
 
-2. **[manual]** Log in as `<dev-user>` and as `<agent-user>` with the same
+2. **[manual]** Log in as `<dev-user>`, `<agent-user>` and `<board-user>` with the same
    subscription account: `ssh -t <user>@<host> claude`, then `/login`. Over
    SSH the user's login keychain is locked, so Claude Code keeps the login in
    `~/.claude/.credentials.json`, on the data volume (H21). Add an H22 entry
    for each.
-3. **[host]** As `<agent-user>`, create the token that services use under
-   launchd, and save it as a secret file. The token is printed once:
+3. **[host]** As `<agent-user>`, and again as `<board-user>`, create the token
+   that services use under launchd, and save it as a secret file. The token is printed once:
 
    ```sh
    claude setup-token
@@ -363,7 +364,7 @@ Rollback: `sudo rm /usr/local/bin/unlock /usr/local/libexec/start-factory-servic
    The token expires. Record its expiry date in its H22 entry, and before
    that date create a new one, replace the file and revoke the old token.
 
-4. **[host]** As `<dev-user>` and `<agent-user>`, set `cleanupPeriodDays` in
+4. **[host]** As `<dev-user>`, `<agent-user>` and `<board-user>`, set `cleanupPeriodDays` in
    `~/.claude/settings.json` to the transcript retention you want, and turn
    off auto-update. Record the value in the conformance file (H26):
 
@@ -373,7 +374,7 @@ Rollback: `sudo rm /usr/local/bin/unlock /usr/local/libexec/start-factory-servic
 
    Check that no other `claude` is on the path: `which -a claude` shows only
    `/opt/homebrew/bin/claude`.
-5. **[host]** As `<dev-user>` and `<agent-user>`, if the user needs GitHub,
+5. **[host]** As `<dev-user>`, `<agent-user>` and `<board-user>`, if the user needs GitHub,
    log `gh` in with a fine-grained token limited to the repositories it
    needs. `--insecure-storage` writes the token to `~/.config/gh/hosts.yml`
    on the data volume instead of the locked keychain (H21). Add an H22 entry
