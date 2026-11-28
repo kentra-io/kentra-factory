@@ -17,8 +17,8 @@ spikes on the factory host and are not repeated in those reports.
 - **Fallback: Kaneo**, self-hosted, one instance for all projects. Pick it if
   we want a ready, good-looking board after all, or both Done and Cancelled as
   final states, at the cost of a server with Postgres and its own login.
-- **Not chosen:** Plane (too heavy), Beads (not file-based any more, fixed
-  terminal state, invasive), Scrumboy, 4ga Boards, Vikunja, Kanboard and the
+- **Not chosen:** Plane (too heavy), Beads (a database, not files;
+  breaking schema changes; reported bugs), Scrumboy, 4ga Boards, Vikunja, Kanboard and the
   rest (below).
 - **Confidence:** medium. Footprint, states, JSON output and concurrency were
   tested hands-on. The read-only view is not built, and the owner has not yet
@@ -100,8 +100,8 @@ is ours, as a read-only view.
 | Vikunja, Kanboard | 57 / 54 MiB | Owner found the UIs ugly; no state groups |
 | Scrumboy 3.45.0 | 14 MiB, 1 container | No comments; Cancelled can't be final; columns only over MCP |
 | 4ga Boards 3.3.16 | 362 MiB, 3 containers | No relations between cards, no priority field |
-| Beads 1.3.4 | Dolt database, not files | One terminal state; `bd init` rewrites hooks and agent files, turns telemetry on; fast schema churn |
-| Beads + Bead Me Up, Scotty | Web board | 5 fixed columns; custom states not shown |
+| Beads 1.3.4 | Dolt database, not files; best concurrency on one host; most popular | Not files, against the owner's preference; frequent breaking schema migrations (1.4 is one-way); bugs and bloat reported on HN; 0.4 s and ~145 MB per call against 0.06 s. Its single terminal state (`closed`) is the same limit Backlog.md has. `bd init` rewrites hooks, writes agent files and turns telemetry on, which a separate tracker checkout would contain |
+| Beads + Bead Me Up, Scotty | Web board | 5 fixed columns; custom states not shown. Moot if the console is the view |
 | Planka, Fizzy | — | Not OSI licences |
 | It's a Plan | 6 services | Heavy |
 | Others (Leantime, Redmine, Taiga, WeKan, Focalboard, Forgejo, git-bug, kanban-md, …) | — | See [light-trackers.md](light-trackers.md), [oss-issue-trackers.md](oss-issue-trackers.md), [pretty-trackers.md](pretty-trackers.md), [file-trackers.md](file-trackers.md) |
