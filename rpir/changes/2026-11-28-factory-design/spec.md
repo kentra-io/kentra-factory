@@ -107,7 +107,7 @@ None of these has been checked on the host yet. Reports are in
 | P7 | `claude daemon run` works under launchd with nobody logged in, and supervisor bug #72221 is absent from the pinned version. | critical | unverified | — |
 | P8 | `PreToolUse` and Stop hooks fire under `--dangerously-skip-permissions` (the oracle lock depends on this). | critical | unverified | — |
 | P9 | The weekly-percentage cost of one task run as `--bg`, in tmux and as `-p` can be measured and compared. Whether `--bg`'s automatic draft PR can be turned off is still unknown. | normal | unverified | — |
-| P10 | Backlog.md 1.57.4 holds one task per kentra-rpir change: the change lifecycle as columns, milestones as checklist items whose text kentra-rpir rewrites, and the main checkout's board showing the working copy at once. `backlog init --integration-mode none` writes only `backlog/config.yml`. | critical | verified | [research/backlogmd-rpir-spike.md](research/backlogmd-rpir-spike.md): spike on the laptop, source at commit 92be610; [research/tracker-choice.md](research/tracker-choice.md); untested: the board in a browser, an orchestrator writing to main while the owner has uncommitted work there, the factory host |
+| P10 | Backlog.md 1.57.4 holds one task per kentra-rpir change: the change lifecycle as columns, milestones as checklist items whose text kentra-rpir rewrites, and the main checkout's board showing the working copy at once. `backlog init --integration-mode none` writes only `backlog/config.yml`. | critical | verified | [research/backlogmd-rpir-spike.md](research/backlogmd-rpir-spike.md): spike on the laptop, source at commit 92be610; [research/tracker-choice.md](research/tracker-choice.md); untested: the board in a browser, an orchestrator writing to main while the owner has uncommitted work there, merging an integration branch into main while task files there are uncommitted, the factory host |
 | P11 | promptfoo's Claude Agent SDK provider runs on the subscription's OAuth token. | normal | unverified | — |
 
 ## Requirements
@@ -330,13 +330,25 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
     - The project lead creates tasks. kentra-rpir's stages move them; the
       control plane reads a task's state to know the next step, and
       `waiting:owner` frees a seat.
-45. Task files are edited only in the project's main checkout, never on a
-    change branch, so change merges never conflict on them and the board
-    shows every change's current state.
-    - The implement orchestrator, which runs in the project root, keeps one
-      checklist item per milestone: its text carries the milestone's phase,
-      and it is checked when the milestone merges.
-    - kentra-rpir commits task files on main at the end of each stage.
+45. kentra-rpir records a change's state with its own state CLI, which every
+    stage and the implement orchestrator call instead of editing state files
+    by hand. Session transcripts are no longer a source of state.
+    - The source of truth is the change's state in its integration worktree.
+      kentra-rpir keeps a copy in the main worktree, so readers on main need
+      no worktree paths. Before implement there is no integration worktree,
+      and the main worktree holds the state.
+    - With `tracker: backlog`, the state CLI also writes the change's task
+      through the `backlog` CLI, on every state change: the column, and one
+      checklist item per milestone whose text carries the milestone's phase,
+      checked when the milestone merges. The task is derived, so the state
+      CLI can rewrite it from the state at any time.
+    - Task files are edited only in the main worktree, never on a change
+      branch, so change merges never conflict on them and the board shows
+      every change's current state.
+    - `backlog/` is tracked in git by default. Phase and milestone updates
+      stay uncommitted in the main worktree; task files are committed with
+      the commits a stage already makes on main: the plan's approval and the
+      integration branch's merge.
     - The control plane reads `backlog task list --json` per project, and the
       console shows it. `backlog browser` has no login, so it is for
       standalone kentra-rpir users and the owner's laptop; on the factory
@@ -773,6 +785,16 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
 - **Edited on main only.** The board takes a branch's copy of a task only
   when the branch has it in a later state, and the rule is not configurable.
   Branches editing one task also conflict. Editing on main avoids both.
+- **kentra-rpir owns the state; Backlog.md shows it.** The state CLI writes
+  the task as a projection of the change's state, so a lost working-copy edit
+  is rewritten rather than lost, and standalone users without the tracker
+  keep the same state. Not taken: Backlog.md as the record, with stages
+  editing tasks directly (state would split between the task and the change
+  folder again).
+- **Uncommitted between stages.** Committing every phase change would add a
+  commit on main per milestone event. Not taken: committing at every stage
+  end; keeping `backlog/` gitignored (standalone users would lose tasks in
+  their history).
 - **Not taken** (see [research/tracker-choice.md](research/tracker-choice.md)):
   - Plane (about 2 GiB, 13 components);
   - Kaneo (a server with Postgres; agents would need API keys);
