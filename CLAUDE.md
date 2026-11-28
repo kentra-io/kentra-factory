@@ -29,13 +29,3 @@ versions are in [`README.md`](./README.md).
 The factory builds on Claude Code only: instructions in `CLAUDE.md`, skills in
 `.claude/skills/`, plugins through the catalog. There is no `AGENTS.md` and no
 `.agents/` directory.
-
-## Glossary guard
-
-- **SDD** here means spec-driven development. Obra Superpowers uses "SDD" for
-  subagent-driven development, a different thing.
-
-## This repo is not run through kentra-rpir
-
-There is no change folder here. Changes to a module run through kentra-rpir in
-that module's repo.
