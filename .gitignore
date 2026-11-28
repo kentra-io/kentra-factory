@@ -15,4 +15,4 @@ projects/
 .worktrees/
 
 # Retro transcript archives (large; working copies for retros, not repo history)
-tasks/retro-archive/
+homelab/

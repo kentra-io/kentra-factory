@@ -17,8 +17,9 @@ Agent-facing conventions are in [`CLAUDE.md`](./CLAUDE.md).
 
 Planned, not started: `controls` (the factory's ledger, queue, usage-based
 admission and watchdog) and `board` (the CEO and director agents). The factory
-design is `docs/architecture.md` in the `homelab` repo, which also documents
-the Mac mini.
+design is `homelab/docs/architecture.md`. `homelab/` is a private repository
+(`kentra-io/homelab`), cloned here but gitignored; it also documents the Mac
+mini.
 
 ## Projects
 
