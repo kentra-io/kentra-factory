@@ -1,40 +1,41 @@
 # kentra-factory
 
-This repo (`kentra-factory`, formerly `harness`) is the **wrapper/design repo** for the agentic coding harness. It holds the domain designs (`kentra-rpir.md`, `observability.md`), decision research (`references/`), and session-resumable state (`tasks/`).
+The umbrella repo of the agent software factory. It holds no code of its own:
+each module is a separate repository included as a git submodule, and each
+project the factory works on is a clone under `projects/`. The module list and
+versions are in [`README.md`](./README.md).
 
-## Repo structure pattern: standalone primitives as submodules
+## Modules are separate repositories
 
-**Every standalone, reusable primitive we build lives in its own repo, added here as a git submodule.** The harness wraps and consumes primitives; it does not absorb them.
-
-- [`kentra-rpir/`](./kentra-rpir/) — the **process** plugin (formerly `spec-lifecycle`): one change runs spec → plan → implement → review. Interactive spec with background premise research; a `milestoned-plan-dag` plan detailed enough that an implementer never explores; parallel milestones in `.worktrees/` with a fresh verifier each, orchestrated by the main session; the spec and plan sessions are kept as a trimmed, redacted planning log (`planning-log.jsonl`) in the change folder, and the retro reads every session's transcript where Claude Code keeps it. No CLI and no gates. The only machine validation is the plan schema. Design: [`kentra-rpir.md`](./kentra-rpir.md).
-- [`kentra-agentic-plugins/`](./kentra-agentic-plugins/) — the branded aggregator **plugin catalog** (public/MIT): one `marketplace.json` listing each primitive plugin by its own repo; the single marketplace consumers register.
-- [`kentra-skills/`](./kentra-skills/) — hand-authored architecture skills as a Claude Code plugin (public/MIT): `java-hexagonal` (framework-neutral JVM hexagonal; authoritative for kafka-dq), `testcontainers-java`, `subagent-workflow` (`spring-boot-hexagonal` was removed/replaced 2026-07-19). Listed in the catalog. **Shipped 2026-07-19.** Headless box consumption pending (thread F).
-- [`milestoned-plan-dag/`](./milestoned-plan-dag/) — framework-neutral, unbranded (MIT) DAG-of-milestones plan primitive: a machine-first YAML plan format describing a DAG of verifiable milestones, a Go CLI (`validate`/`resolve`/`render`), and an agent-agnostic authoring skill. From v0.5.0 a milestone may name the git repository it works in (`repo`, a path relative to the project root), so one plan can span several repositories; kentra-rpir 0.7.0 keeps one integration worktree per repository. **Shipped — v0.5.0** (explicit edges only; a milestone without `depends-on` is a root) (`brew install kentra-io/tap/milestoned-plan-dag`); listed in the plugin catalog, so its `plan-author` skill installs like any other.
-- Future primitives follow suit. Default assumption when specing something framework-neutral and reusable: **standalone repo + submodule**, not a harness-internal directory.
-
-**Neutral mechanism, branded methodology.** Primitive repos stay framework-neutral and unbranded (MIT, reusable beyond kentra). The `kentra-` prefix lives only at the branded layer: the `kentra-rpir` process plugin, and the umbrella methodology [`kentra-sdlc`](./kentra-sdlc.md) — the opinionated composition of the primitives into kentra's end-to-end SDLC (parked/conventions-only; owns the deferred TODO-capture + documentation concerns).
-
-Conventions for primitives: framework-neutral core, agent-agnostic skills, thin per-framework adapters, MIT, own spec + implementation plan in-repo (see `milestoned-plan-dag` as the reference shape).
-
-## Current state pointers
-
-- Methodology map / umbrella: [`kentra-sdlc.md`](./kentra-sdlc.md) (the intent pipeline, primitive registry, and the two deferred concerns — TODO capture + documentation).
-- Process design: [`kentra-rpir.md`](./kentra-rpir.md) (approved 2026-10-11); implementation plan: [`docs/superpowers/plans/2026-10-11-kentra-rpir.md`](./docs/superpowers/plans/2026-10-11-kentra-rpir.md). Archived planning-module state: `tasks/retro-archive/planning-module-handoff.md`.
-- Current work + open-issue index across all repos: [`tasks/todo.md`](./tasks/todo.md).
-- Latest research: `references/rpi-rpir-research-2026-10.md` and `references/agent-session-retro-research-2026-10.md`.
-
-## Glossary guard
-
-- **SDD** in this repo = **spec-driven development**. (Obra Superpowers uses "SDD" for *subagent*-driven development — different thing, don't conflate.)
-
-## This repo is not itself governed or gated
-
-This is the wrapper/design repo. It does **not** run `kentra-rpir` on itself:
-there is no change folder. The primitives are built, shipped and consumed
-here as submodules; work on them happens in their own repos.
+- Every reusable module lives in its own repo, added here as a submodule. This
+  repo wraps modules; it never absorbs their code. Work on a module happens in
+  its own repo, which is where its changes, tests and releases live.
+- **Neutral mechanism, branded methodology.** A module that is reusable outside
+  kentra stays unbranded and MIT (`milestoned-plan-dag`). The `kentra-` prefix
+  marks kentra's own process and composition (`kentra-rpir`, the catalog).
+- A module ships its own spec, tests and release process.
+  `milestoned-plan-dag` is the reference shape.
+- After a module's commit is pushed, bump its submodule pointer here in a
+  separate commit.
 
 ## Projects
 
-`projects/` holds clones of the projects the factory works on (for example
-`kafka-dq`, `kentra-academy`). Each is its own repository; `projects/` is
-gitignored, so none of them is part of this repo's history.
+`projects/` is gitignored. Each project under it (`kafka-dq`,
+`kentra-academy`) is its own repository with its own `CLAUDE.md`; nothing from
+`projects/` is committed here.
+
+## Native Claude Code
+
+The factory builds on Claude Code only: instructions in `CLAUDE.md`, skills in
+`.claude/skills/`, plugins through the catalog. There is no `AGENTS.md` and no
+`.agents/` directory.
+
+## Glossary guard
+
+- **SDD** here means spec-driven development. Obra Superpowers uses "SDD" for
+  subagent-driven development, a different thing.
+
+## This repo is not run through kentra-rpir
+
+There is no change folder here. Changes to a module run through kentra-rpir in
+that module's repo.

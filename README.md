@@ -1,60 +1,45 @@
 # kentra-factory
 
-The **wrapper / design repo** for kentra's agentic coding setup: Claude Code as
-the runtime and a spec → plan → implement → review process.
-This repo holds the designs, the decision research and the working notes, and
-**composes standalone primitives as git submodules** rather than absorbing them.
+The umbrella repo for kentra's agent software factory: Claude Code as the
+runtime, kentra-rpir as the process every change runs through, and the modules
+that let a fleet of agents on a dedicated Mac mini work on projects under
+budgets. Each module is its own repository, included here as a git submodule.
+Agent-facing conventions are in [`CLAUDE.md`](./CLAUDE.md).
 
-> **Orientation:** [`CLAUDE.md`](./CLAUDE.md) is the canonical agent-facing map.
-> This README is the human front door. Where they differ, `CLAUDE.md` wins.
+## Modules
 
-## Repo pattern — standalone primitives as submodules
-
-Every standalone, reusable primitive lives in **its own repo** and is consumed
-here as a submodule. Primitives stay framework-neutral, agent-agnostic, and MIT.
-The `kentra-` prefix appears only at the branded layer (the `kentra-rpir`
-process plugin; the [`kentra-sdlc`](./kentra-sdlc.md) umbrella methodology).
-
-## The pieces
-
-| Piece | What it is | State |
+| Module | What it is | Version |
 |---|---|---|
-| [`kentra-rpir`](./kentra-rpir/) | Claude Code plugin: one change runs spec → plan → implement → review, with parallel verified milestones in worktrees and a retro read from the session transcripts. Design: [`kentra-rpir.md`](./kentra-rpir.md) | **v0.3.1** (replaces `spec-lifecycle`) |
-| [`milestoned-plan-dag`](./milestoned-plan-dag/) | YAML plan format — a DAG of verifiable milestones — and its Go CLI | **v0.2.0** |
-| [`kentra-skills`](./kentra-skills/) | Architecture skills (`java-hexagonal`, `testcontainers-java`, `subagent-workflow`) | Shipped |
-| [`kentra-agentic-plugins`](./kentra-agentic-plugins/) | The plugin catalog consumers register | Live |
-| Proxy / observability | LiteLLM + Langfuse | Decided, deferred |
-| Auto-improvement | Online champion-challenger A/B over agent config | Designed, deferred |
+| [`kentra-rpir`](./kentra-rpir/) | Claude Code plugin: one change runs plan, implement and review, with parallel verified milestones in worktrees and a retro read from the session transcripts. Process: [`kentra-rpir/docs/process.md`](./kentra-rpir/docs/process.md) | 0.7.1 |
+| [`milestoned-plan-dag`](./milestoned-plan-dag/) | YAML plan format (a DAG of verifiable milestones), its Go CLI and its authoring skill | 0.5.0 |
+| [`kentra-skills`](./kentra-skills/) | Architecture skills: `java-hexagonal`, `testcontainers-java`, `subagent-workflow` | |
+| [`kentra-agentic-plugins`](./kentra-agentic-plugins/) | The plugin catalog: one `marketplace.json` listing each plugin by its repo | |
 
-## How a change runs
+Planned, not started: `controls` (the factory's ledger, queue, usage-based
+admission and watchdog) and `board` (the CEO and director agents). The factory
+design is `docs/architecture.md` in the `homelab` repo, which also documents
+the Mac mini.
 
-`/kentra-rpir:spec` → `spec.md` (agreed with the user, premises researched) →
-`/kentra-rpir:plan` → `plan.yaml` (validated by `milestoned-plan-dag`,
-self-reviewed) → `/kentra-rpir:implement` → code on `rpir/<slug>` +
-`impl-report.md` → `/kentra-rpir:review` → `spec-retro.md`. Everything for one
-change lives in `docs/changes/<date>-<slug>/`: the spec and plan sessions are
-kept as a trimmed, redacted planning log (`planning-log.jsonl`) in the change
-folder, and the retro reads every session's transcript where Claude Code keeps
-it. Full process: [`kentra-rpir.md`](./kentra-rpir.md).
+## Projects
 
-## Map of the repo
+`projects/` holds clones of the projects the factory works on. It is
+gitignored; each project is its own repository.
 
-- **Designs:** [`kentra-rpir.md`](./kentra-rpir.md), [`observability.md`](./observability.md)
-- **Methodology umbrella:** [`kentra-sdlc.md`](./kentra-sdlc.md) (parked / conventions-only)
-- **Working notes:** [`tasks/todo.md`](./tasks/todo.md); archived: [`tasks/retro-archive/`](./tasks/retro-archive/)
-- **Decision research:** [`references/`](./references/) — latest: [`references/rpi-rpir-research-2026-10.md`](./references/rpi-rpir-research-2026-10.md), [`references/agent-session-retro-research-2026-10.md`](./references/agent-session-retro-research-2026-10.md)
-- **Deferred ideas:** [`roadmap-ideas.md`](./roadmap-ideas.md)
+| Project | State |
+|---|---|
+| `kafka-dq` | Rule-evaluation engine with a Confluent Data Quality Rules adapter; planned, no code |
+| `kentra-academy` | Self-paced learning platform; product spec written, walking-skeleton spec drafted |
 
-## Glossary guard
+## Setup
 
-**SDD** here = **spec-driven development** (not Obra Superpowers' "subagent-driven
-development" — different thing).
+```bash
+git clone --recurse-submodules https://github.com/kentra-io/kentra-factory.git
+brew install kentra-io/tap/milestoned-plan-dag
+```
 
----
+In Claude Code, register the catalog once and install the plugins from it:
 
-*Historical note: earlier revisions of this repo described a Spec-Kit + Beads +
-BeadBoard architecture. That was dropped — Spec-Kit eliminated
-([research](./references/sdd-framework-research-2026-07.md)), Beads never adopted.
-Do not build from git history that references them. The gated `spec-lifecycle`
-CLI and the Conductor-based `agent-orchestration` executor were retired on
-2026-10-11 in favour of `kentra-rpir`.*
+```
+/plugin marketplace add kentra-io/kentra-agentic-plugins
+/plugin install kentra-rpir@kentra-agentic-plugins
+```
