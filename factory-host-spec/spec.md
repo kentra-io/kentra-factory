@@ -779,5 +779,5 @@ sudo -u <agent-user> test -r $DATA/home/<eval-user> && echo readable  # prints n
 | tmux | Current release | Newest compatible | Persistent sessions (H18) |
 | gh | Current release | Newest compatible | GitHub access for the dev and agent users (H21, H22) |
 | Claude Code (cask `claude-code`) | The version in the conformance file | Exact | The agents and the owner's sessions (H4, H26); needs `claude auth status` and `claude setup-token` |
-| JDK (formula `openjdk@21`) | 21 | Minimum; the control plane's build sets the exact release | Runs the Spring Boot control plane (H29) |
+| JDK (formula `openjdk@25`) | 25 (LTS) | Newest compatible 25.x; the control plane's build sets the exact release | Runs the Spring Boot control plane (H29) |
 | Spring Boot | Set by the control plane's build | Exact | The control plane service (H29) |

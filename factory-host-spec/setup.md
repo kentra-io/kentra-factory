@@ -392,7 +392,7 @@ GitHub token.
 1. **[host]** Install the JDK:
 
    ```sh
-   brew install openjdk@21
+   brew install openjdk@25
    ```
 
 2. **[host:sudo]** For each service, put a wrapper script in its user's home
@@ -407,7 +407,7 @@ GitHub token.
 
    ```sh
    #!/bin/sh
-   exec /opt/homebrew/opt/openjdk@21/bin/java -jar "$HOME/app/control-plane.jar" --server.address=127.0.0.1 --server.port=<port> <socket-args>
+   exec /opt/homebrew/opt/openjdk@25/bin/java -jar "$HOME/app/control-plane.jar" --server.address=127.0.0.1 --server.port=<port> <socket-args>
    ```
 
    `<socket-args>` are the arguments with which the control plane's build
@@ -456,7 +456,7 @@ GitHub token.
 
 Rollback: `sudo /opt/homebrew/bin/tailscale serve reset`; per service
 `sudo launchctl bootout system/<label>` and `sudo rm
-/Library/LaunchDaemons/<label>.plist`; `brew uninstall openjdk@21`.
+/Library/LaunchDaemons/<label>.plist`; `brew uninstall openjdk@25`.
 
 ## 12. End of setup (H11)
 
