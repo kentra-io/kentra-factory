@@ -74,8 +74,9 @@ conversation. Both drifted after 2026-11-27.
   rejected.
 - Agent frameworks that own the loop: CrewAI, MetaGPT, ChatDev, AutoGen,
   Temporal and DBOS (see Design, Build or adopt).
-- Backups. The data counts as disposable (see Open questions for the one
-  proposed exception).
+- Backups. The data counts as disposable. A mass deletion in the vault is a
+  commit the laptop clone keeps, and only the control plane writes the
+  ledger, so no exception is made.
 - Phone control and unlocking from the phone **(deferred)** "until much later".
   If added, phone control goes through Telegram to a dedicated agent on the
   host, with a few verbs (status, queue, pause, answer a digest item);
@@ -97,7 +98,7 @@ None of these has been checked on the host yet. Reports are in
 
 | # | Premise | Importance | Status | Evidence |
 |---|---|---|---|---|
-| P1 | Spring Boot can serve HTTP on a Unix socket (Jetty 12 `UnixDomainServerConnector`; Tomcat cannot), and `tailscale serve` can proxy to it with Homebrew `tailscaled`. Serve's identity headers reach the app, its config survives a reboot, and requests from the host itself carry no user identity once the node is tagged. Serve answers HTTPS on 443 from the laptop. | critical | unverified | [research/tailscale-serve-identity.md](research/tailscale-serve-identity.md): docs, a spike on the laptop; untested: the host, laptop-to-host, a reboot |
+| P1 | Spring Boot can serve HTTP on a Unix socket (embedded Tomcat through a connector customizer, or Reactor Netty natively), and `tailscale serve` can proxy to it with Homebrew `tailscaled`. Serve's identity headers reach the app, its config survives a reboot, and requests from the host itself carry no user identity once the node is tagged. Serve answers HTTPS on 443 from the laptop. | critical | unverified | [research/tailscale-serve-identity.md](research/tailscale-serve-identity.md): docs, a spike on the laptop; untested: Spring Boot on a Unix socket, the host, laptop-to-host, a reboot |
 | P2 | Colima (`vz`) runs headless as a LaunchDaemon under the control-plane user, started after the unlock. It survives a lock and unlock of the data volume, and Testcontainers works through a per-task socket proxy. The one workspace mount performs acceptably. | critical | unverified | [research/colima-fit.md](research/colima-fit.md): docs, a spike on the laptop; untested: the host, launchd, lock and unlock |
 | P3 | Per-task memory and CPU controls work on parent cgroups inside the Colima VM and can be changed live. | normal | unverified | [research/colima-fit.md](research/colima-fit.md): observed for `docker update` on one container; untested: parent cgroups |
 | P4 | Restish handles the springdoc OpenAPI description of the API (`oneOf`, nullable), picks up API changes, and can be configured per OS user. | normal | unverified | [research/openapi-native-cli.md](research/openapi-native-cli.md): spike against a sample spec |
@@ -130,7 +131,7 @@ None of these has been checked on the host yet. Reports are in
    which sleeps.
 6. The projects are `kafka-dq` and `kentra-academy`, each its own repository
    under `projects/`. Both are to be re-planned as kentra-rpir changes, with
-   their earlier material as input **(proposed)**.
+   their earlier material as input.
 
 ### Organization and task model
 
@@ -196,7 +197,7 @@ None of these has been checked on the host yet. Reports are in
     - Admit new background work while weekly % < pace.
     - After a stop, resume only when weekly % < pace − 2%.
     - The window starts at `resets_at`; nobody chooses it.
-    - The last 10% of the week is held back for the owner.
+    - The 90% factor holds the last 10% of the week back for the owner.
 23. No new background work starts while the 5-hour window is above 70%.
 24. No new background session starts:
     - while all seats are taken (a concurrency cap);
@@ -204,7 +205,10 @@ None of these has been checked on the host yet. Reports are in
     - while the cold-start gate is full: at most two sessions start at once
       **(proposed)**.
 25. Stopping means no new admissions, and running work pauses at its next
-    milestone boundary. Nothing is killed mid-run.
+    milestone boundary. Nothing is killed mid-run. With the factory
+    integration, kentra-rpir's implement asks the control plane before it
+    dispatches each milestone; a plan or review session runs to the end of
+    its stage.
 26. The thresholds (90%, 2%, 70%) are starting values, and they are
     recalibrated weekly against the ledger.
 27. Dev sessions take precedence. A dev session is one the owner started by
@@ -244,7 +248,8 @@ None of these has been checked on the host yet. Reports are in
     - its own Docker socket, set as `DOCKER_HOST`.
 
     Fixed allocations (each director's research tool) are admitted first,
-    then the queue in the CEO's order **(proposed)**. A session or process
+    then the queue in the CEO's order **(proposed)**. They skip only the queue
+    order; every admission guard still applies. A session or process
     with no stamp is attributed by its working directory, then its OS user;
     what remains goes into an "unattributed" bucket.
 32. After the unlock, the factory resumes interrupted work from the ledger.
@@ -272,7 +277,9 @@ None of these has been checked on the host yet. Reports are in
       (the CEO, or a later resource-steward role) for a reallocation
       decision, which changes policy; the controller applies it.
     - No agent sits in the control loop.
-37. Workloads almost always run in containers, and container limits are the lever. Control
+37. Workloads (builds, tests and their dependencies) almost always run in
+    containers, and container limits are the lever. Claude Code sessions run
+    on macOS as their OS user, never in a container. Control
     stays flexible: protect the host from breaking, without limiting work
     that does not need it.
 38. Containers run in one shared Colima VM owned by the control-plane user
@@ -317,7 +324,8 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
       Planned, Implementing, In review, Done. Done is the only final state;
       a cancelled change is Done with the label `cancelled`. `Draft` is
       reserved by Backlog.md and is not used.
-    - Labels never stand in for states. Other metadata is strings: `type`,
+    - Labels never stand in for states; `waiting:owner` is a flag next to the
+      column and affects only admission. Other metadata is strings: `type`,
       labels such as `tier:standard` and `waiting:owner`, and references.
     - The project lead creates tasks. kentra-rpir's stages move them; the
       control plane reads a task's state to know the next step, and
@@ -330,7 +338,9 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
       and it is checked when the milestone merges.
     - kentra-rpir commits task files on main at the end of each stage.
     - The control plane reads `backlog task list --json` per project, and the
-      console shows it. `backlog browser` stays available on localhost.
+      console shows it. `backlog browser` has no login, so it is for
+      standalone kentra-rpir users and the owner's laptop; on the factory
+      host the console is the only board view.
 
 ### Board
 
@@ -383,8 +393,8 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
     - Only the product side talks to the owner about features.
     - It may split into a product owner and a tech lead once a project's
       backlog is big enough.
-    - Precedence: the owner's rules, then architecture on structure and
-      product on scope, then the CEO, then the owner.
+    - Precedence: the owner's written rules, then architecture on structure
+      and product on scope, then the CEO, then the owner's ruling on the case.
     - Compliance is checked at kentra-rpir's joint review.
 52. Project work is kentra-rpir changes. kentra-rpir's worktrees and
     integration branch are the merge queue. A worker that needs a file outside
@@ -497,7 +507,7 @@ Placing these inside kentra-rpir is **(proposed)**.
       iCloud for agent-edited files.
 66. Memory is a board capability, kept in `factory-board`. It becomes a
     `factory-memory` module only if real mechanism is adopted. Whether project
-    leads also need memory is open. Memory research waits for the board
+    leads also need memory is settled in the board change **(deferred)**. Memory research waits for the board
     design **(deferred)**: that design first writes what board memory must
     do, then re-checks the rejected options, Claude's memory tool and the
     Managed Agents memory beta.
@@ -526,7 +536,7 @@ kentra-factory/
     cli/                     the `factory` wrapper around Restish, its config
   factory-board/             CEO and director definitions, memory layout,
                              rules packs, ranking prompts
-  factory-evals/             holdout cases, graders, scoring
+  factory-evals/             harness, graders, scoring (held-out cases live outside this repo, readable only by the eval user)
   rpir/changes/<date>-<slug>/  change folders
   projects/                  gitignored project clones
   homelab/                   gitignored private instance
@@ -546,20 +556,22 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   slug, which also names its tracker project and its vault folder
   **(proposed)**.
 - **Task.** One piece of work in a project, the unit of attribution. It is
-  identified by its Backlog.md task id, and it is one kentra-rpir change. Task replaces the earlier
+  identified by `<project slug>/<Backlog.md id>`, with the Backlog.md prefix
+  set to the project slug, and it is one kentra-rpir change. Task replaces the earlier
   terms "backlog item" and "job". A dev task without one uses
   `<project>/<rpir change slug>`. Its state comes from the tracker, and the
-  control plane adds sessions, cost and containers. Whether a task has
-  attempts or stages under it is open.
+  control plane adds sessions, cost and containers. Its stage is its tracker
+  column; its attempts are its sessions in the ledger. "Hold" is the
+  `waiting:owner` flag.
 - **Session.** One Claude Code session, with its subagents, running in one
   task. It is identified by its Claude Code session id **(proposed)**. Kinds: background
   (admitted by the control plane) and dev (started by the owner).
 - **Session token.** A short-lived token, minted per session, with its kind
   (project or board), task and project. It is checked on every API call.
 - **Queue and order.** The control plane holds every queued task and the
-  order someone wrote: the owner by hand or the CEO agent (Open question 2).
+  order someone wrote: the owner, through the console, until the board
+  change ships, then the CEO agent through the same API.
   The core does not distinguish them.
-- **Reading, Pace line, Seat** are **(proposed)** terms (Open question 5).
 - **Reading.** One usage sample: weekly %, 5-hour % and `resets_at`, with its
   source.
 - **Pace line.** The admission threshold computed from the weekly window.
@@ -581,7 +593,7 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   example `factory-control-plane/spec.md`) describes the module as it is now.
   A change spec is the dated record of one piece of work. Not taken: ADRs (the
   owner does not want to maintain them). Whether a separate decision log is
-  kept as well is open (Open question 12).
+  kept as well is open (Open question 9).
 - **Native Claude Code only:** CLAUDE.md, `.claude/skills/`, plugins through
   the catalog. No `AGENTS.md`, no `.agents/` and no `skills-lock.json` (the
   `npx skills` installer would recreate `.agents/`). kentra-rpir's skills
@@ -787,7 +799,8 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   Past R&D is judged on ROI, and good ROI earns a larger allocation.
   Allocations are logged with their inputs and reasoning, and the model is
   pinned.
-- **Who runs the CEO in v1 is open** (see Open questions).
+- **Until the board change ships, the owner writes the order** through the
+  console; the CEO agent then writes it through the same API.
 
 ### Build or adopt
 
@@ -815,6 +828,21 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
 LangGraph was not evaluated, CrewAI was judged from its docs only, and phobos
 could not be read. CloudCLI (AGPL-3.0) gets a re-look if its issue #1536 is
 fixed.
+
+### Dependencies
+
+Versions are the ones tested; each pin is a minimum, and each change pins the
+exact version in its own build.
+
+| Dependency | Tested at | Installed by |
+|---|---|---|
+| Java | 25 LTS | the host's setup |
+| Spring Boot, Spring Modulith | the change that builds the control plane picks the current release | its build |
+| Restish | the control-plane change picks it | the host's setup |
+| Colima | the host spike picks it | the host's setup (H37) |
+| ccusage | the control-plane change picks it | the host's setup |
+| Tailscale | 1.104.4 | the host's setup |
+| Backlog.md | 1.57.4 | not by kentra-rpir: a plugin cannot install it. kentra-rpir checks for the `backlog` binary and prints the install command (`npm i -g backlog.md`) |
 
 ### Accepted risks
 
@@ -849,44 +877,32 @@ These are the owner's to settle before `status: agreed`.
    milestones, each ending in something usable; specs 1 and 2 are
    independent, and spec 3 needs both. A spike change on the host for P1–P9
    may come first.
-2. **Who runs the CEO in v1:** the owner writes the order by hand and the CEO
-   agent comes later, or a CEO agent from the start.
-3. **Live attach from the laptop.** Is attaching to and typing into host
+2. **Live attach from the laptop.** Is attaching to and typing into host
    sessions from the laptop still required? If so: over SSH and tmux, or
    through the console or MCP?
-4. **MCP access to the control plane.** The owner asked for "http and mcp".
+3. **MCP access to the control plane.** The owner asked for "http and mcp".
    Is MCP in scope for the first control-plane change?
-5. **Concepts from the earlier draft.** Which terms from the earlier draft survive the Task
-   model: Attempt, Seat, Window, Reading, Pace line, Hold, Share, Supervisor?
-   And does a task have attempts or stages?
-6. **The dev-session token:** a `factory session start <task>` wrapper, or a
+4. **The dev-session token:** a `factory session start <task>` wrapper, or a
    long-lived dev token.
-7. **The reboot notice and the phone daemon:** which OS user sends them, with
+5. **The reboot notice and the phone daemon:** which OS user sends them, with
    which token kind. The admin user holds no tokens (H5).
-8. **Resources v1 scope:** observe only, or observe plus admission gating
+6. **Resources v1 scope:** observe only, or observe plus admission gating
    (proposed: both).
-9. **Backup exception:** a snapshot of the vault and ledger that agents
-    cannot write, since one agent's mass deletion would sync to the laptop
-    clone.
-10. **Two host rules** proposed but not adopted:
+7. **Two host rules** proposed but not adopted:
     - the board and control plane open no unauthenticated localhost TCP port,
       and user-private services use Unix sockets;
     - the VM's workspace mount never includes board or control-plane
       directories.
-11. **The host spec's H13 versus the instance.** The private instance
+8. **The host spec's H13 versus the instance.** The private instance
     deviates from H13 on purpose. Either record a permanent deviation in its
     conformance file, or bring the instance into line.
-12. **Decision log.** The owner approved a decision log at
+9. **Decision log.** The owner approved a decision log at
     `factory-control-plane/decisions.md` (what, why, rejected options) after
     ruling out ADRs. Is it a separate file, or does this spec's Design
     section replace it?
-13. **The private architecture document,** once this spec is agreed: retire
-    it to a pointer, rewrite it, or keep it as private history.
-14. **Where repos and worktrees live on the data volume.** For now they sit
+10. **Where repos and worktrees live on the data volume.** For now they sit
     in each user's home. The choice fixes H37's one workspace mount.
-15. **The catalog:** does `kentra-agentic-plugins` also drop AGENTS.md for
-    CLAUDE.md?
-16. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
+11. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
     yet.
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->

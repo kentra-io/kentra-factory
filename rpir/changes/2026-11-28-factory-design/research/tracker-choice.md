@@ -9,7 +9,7 @@ step before that decision.
 
 Date: 2026-11-28. Replaces the earlier summary in this file, which assumed the
 control plane was the only writer. Evidence is in the linked reports, the
-spikes on the factory host, and a source check of each tool at its latest
+spikes on the laptop, and a source check of each tool at its latest
 release (Beads v1.3.4, Backlog.md 1.57.4 at commit 92be610, Kaneo v2.50.0,
 kentra-rpir 0.7.1).
 
@@ -52,7 +52,7 @@ kentra-rpir 0.7.1).
 
 Out: **Kaneo**, the best UI tested. A server cannot ship inside a plugin, and
 agents writing it themselves would need API keys, which containers do not
-hold (requirement 20).
+hold (requirement 21).
 
 **Recommendation:** Beads, behind a thin kentra-rpir adapter so pick 2 stays
 possible. Spike the untested points below first. If Beads fails them, take
