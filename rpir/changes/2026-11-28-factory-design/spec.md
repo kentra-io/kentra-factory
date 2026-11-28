@@ -348,7 +348,8 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
     - `backlog/` is tracked in git by default. Phase and milestone updates
       stay uncommitted in the main worktree; task files are committed with
       the commits a stage already makes on main: the plan's approval and the
-      integration branch's merge.
+      integration branch's merge. Cancelling a change commits its task too,
+      since it never merges.
     - The control plane reads `backlog task list --json` per project, and the
       console shows it. `backlog browser` has no login, so it is for
       standalone kentra-rpir users and the owner's laptop; on the factory
