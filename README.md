@@ -27,7 +27,8 @@ cluster, are not supported. The design is tailored to this one case.
 Planned, not started, each a `factory-*` directory here:
 `factory-control-plane` (a Spring Boot service with the ledger, queue,
 usage-based admission, watchdog and resource monitoring, plus the web console,
-an API and a CLI), `factory-board` (the CEO and director agents) and
+an API and a CLI: Restish behind a `factory` wrapper, so the API stays
+Restish-compatible), `factory-board` (the CEO and director agents) and
 `factory-evals` (holdout cases, graders and scoring).
 
 ## Projects
