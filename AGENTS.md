@@ -1,12 +1,11 @@
-# Harness — Agent Instructions
+# kentra-factory — Agent Instructions
 
-This repo (`kentra/harness`) is the **wrapper/design repo** for the agentic coding harness. It holds the domain designs (`kentra-rpir.md`, `observability.md`), decision research (`references/`), and session-resumable state (`tasks/`).
+This repo (`kentra-factory`, formerly `harness`) is the **wrapper/design repo** for the agentic coding harness. It holds the domain designs (`kentra-rpir.md`, `observability.md`), decision research (`references/`), and session-resumable state (`tasks/`).
 
 ## Repo structure pattern: standalone primitives as submodules
 
 **Every standalone, reusable primitive we build lives in its own repo, added here as a git submodule.** The harness wraps and consumes primitives; it does not absorb them.
 
-- [`adr-sourced-constitution/`](./adr-sourced-constitution/) — event-sourced ADR log → deterministic `constitution.md` projection (Go CLI + skills).
 - [`kentra-rpir/`](./kentra-rpir/) — the **process** plugin (formerly `spec-lifecycle`): one change runs spec → plan → implement → review. Interactive spec with background premise research; a `milestoned-plan-dag` plan detailed enough that an implementer never explores; parallel milestones in `.worktrees/` with a fresh verifier each, orchestrated by the main session; the spec and plan sessions are kept as a trimmed, redacted planning log (`planning-log.jsonl`) in the change folder, and the retro reads every session's transcript where Claude Code keeps it. No CLI and no gates. The only machine validation is the plan schema. Design: [`kentra-rpir.md`](./kentra-rpir.md).
 - [`kentra-agentic-plugins/`](./kentra-agentic-plugins/) — the branded aggregator **plugin catalog** (public/MIT): one `marketplace.json` listing each primitive plugin by its own repo; the single marketplace consumers register.
 - [`kentra-skills/`](./kentra-skills/) — hand-authored architecture skills as a Claude Code plugin (public/MIT): `java-hexagonal` (framework-neutral JVM hexagonal; authoritative for kafka-dq per its ADR-0011), `testcontainers-java`, `subagent-workflow` (`spring-boot-hexagonal` was removed/replaced 2026-07-19). Listed in the catalog. **Shipped 2026-07-19.** Headless box consumption pending (thread F).
@@ -15,7 +14,7 @@ This repo (`kentra/harness`) is the **wrapper/design repo** for the agentic codi
 
 **Neutral mechanism, branded methodology.** Primitive repos stay framework-neutral and unbranded (MIT, reusable beyond kentra). The `kentra-` prefix lives only at the branded layer: the `kentra-rpir` process plugin, and the umbrella methodology [`kentra-sdlc`](./kentra-sdlc.md) — the opinionated composition of the primitives into kentra's end-to-end SDLC (parked/conventions-only; owns the deferred TODO-capture + documentation concerns).
 
-Conventions for primitives: framework-neutral core, agent-agnostic skills, thin per-framework adapters, MIT, own spec + implementation plan in-repo (see `adr-sourced-constitution` as the reference shape).
+Conventions for primitives: framework-neutral core, agent-agnostic skills, thin per-framework adapters, MIT, own spec + implementation plan in-repo (see `milestoned-plan-dag` as the reference shape).
 
 ## Current state pointers
 
@@ -30,8 +29,12 @@ Conventions for primitives: framework-neutral core, agent-agnostic skills, thin 
 
 ## This repo is not itself governed or gated
 
-The harness is the wrapper/design repo. It does **not** run `kentra-rpir` or
-`constitution` on itself — there is no change folder, no ADR log, and no
-installed governance skills. Both primitives are still built, shipped,
-and consumed here as submodules; they are simply not applied to this repo.
-Work on them happens in their own repos.
+This is the wrapper/design repo. It does **not** run `kentra-rpir` on itself:
+there is no change folder. The primitives are built, shipped and consumed
+here as submodules; work on them happens in their own repos.
+
+## Projects
+
+`projects/` holds clones of the projects the factory works on (for example
+`kafka-dq`, `kentra-academy`). Each is its own repository; `projects/` is
+gitignored, so none of them is part of this repo's history.

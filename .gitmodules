@@ -1,7 +1,3 @@
-[submodule "adr-sourced-constitution"]
-	path = adr-sourced-constitution
-	url = git@github.com:kentra-io/adr-sourced-constitution.git
-	branch = main
 [submodule "kentra-agentic-plugins"]
 	path = kentra-agentic-plugins
 	url = git@github.com:kentra-io/kentra-agentic-plugins.git

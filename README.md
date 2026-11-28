@@ -1,7 +1,7 @@
-# Agentic Coding Harness (`kentra/harness`)
+# kentra-factory
 
 The **wrapper / design repo** for kentra's agentic coding setup: Claude Code as
-the runtime, a spec → plan → implement → review process, and a governance rail.
+the runtime and a spec → plan → implement → review process.
 This repo holds the designs, the decision research and the working notes, and
 **composes standalone primitives as git submodules** rather than absorbing them.
 
@@ -21,7 +21,6 @@ process plugin; the [`kentra-sdlc`](./kentra-sdlc.md) umbrella methodology).
 |---|---|---|
 | [`kentra-rpir`](./kentra-rpir/) | Claude Code plugin: one change runs spec → plan → implement → review, with parallel verified milestones in worktrees and a retro read from the session transcripts. Design: [`kentra-rpir.md`](./kentra-rpir.md) | **v0.3.1** (replaces `spec-lifecycle`) |
 | [`milestoned-plan-dag`](./milestoned-plan-dag/) | YAML plan format — a DAG of verifiable milestones — and its Go CLI | **v0.2.0** |
-| [`adr-sourced-constitution`](./adr-sourced-constitution/) | Event-sourced ADR log → deterministic `constitution.md`; optional governance rail | **v0.3.2** |
 | [`kentra-skills`](./kentra-skills/) | Architecture skills (`java-hexagonal`, `testcontainers-java`, `subagent-workflow`) | Shipped |
 | [`kentra-agentic-plugins`](./kentra-agentic-plugins/) | The plugin catalog consumers register | Live |
 | Proxy / observability | LiteLLM + Langfuse | Decided, deferred |
