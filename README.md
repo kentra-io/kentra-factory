@@ -5,8 +5,8 @@ the runtime and a spec → plan → implement → review process.
 This repo holds the designs, the decision research and the working notes, and
 **composes standalone primitives as git submodules** rather than absorbing them.
 
-> **Orientation:** [`AGENTS.md`](./AGENTS.md) is the canonical agent-facing map.
-> This README is the human front door. Where they differ, `AGENTS.md` wins.
+> **Orientation:** [`CLAUDE.md`](./CLAUDE.md) is the canonical agent-facing map.
+> This README is the human front door. Where they differ, `CLAUDE.md` wins.
 
 ## Repo pattern — standalone primitives as submodules
 
