@@ -152,6 +152,13 @@ None of these has been checked on the host yet. Reports are in
 12. The control plane is the only process that reads or writes its database
     (H31). Ledger entries, budgets and thresholds change only through it. The
     API is the contract; the database schema stays internal.
+    - The control plane never reads another user's home. Sessions report
+      themselves: the statusline script posts usage readings, hooks post
+      session start and end, and OpenTelemetry carries token counts. A
+      small launcher per OS user does what must run as that user: it pulls
+      start, stop and respawn orders and messages for its sessions, and
+      pushes `claude agents --json`. The details are settled in the
+      control-plane change **(proposed; approved at this level)**.
 13. It serves one API on two listeners (H30):
     - TCP on localhost, for agents, the CLI and scripts: every request needs a
       token, identity headers are ignored and the console UI is not served;
@@ -221,8 +228,8 @@ None of these has been checked on the host yet. Reports are in
       so running milestone leads finish and no new one starts. Messages,
       including "resume", go into the session through its inbox socket,
       with the session's messaging token, which also wakes an idle session
-      (P12). The socket belongs to the session's OS user, so the sender runs
-      as that user (Open question 8).
+      (P12). The socket belongs to the session's OS user, so that user's
+      launcher delivers the message (requirement 12).
     - Each factory session's system prompt names the control plane as
       authoritative, and the orchestrator's skill states the pause protocol;
       without that framing the model may acknowledge a message and not act
@@ -244,9 +251,9 @@ None of these has been checked on the host yet. Reports are in
     - How priority is enforced and how the notice reaches the workstation
       **(deferred)**.
 28. The control plane reads usage from three sources:
-    - every factory session's statusline script, which writes a snapshot
-      file of `rate_limits` (available only after the session's first
-      response);
+    - every factory session's statusline script, which posts each
+      `rate_limits` reading to the API (available only after the session's
+      first response);
     - the Agent SDK `rate_limit_event`;
     - the undocumented OAuth usage endpoint, polled from one place at most
       every few minutes, and only when no session is running.
@@ -273,8 +280,8 @@ None of these has been checked on the host yet. Reports are in
     with no stamp is attributed by its working directory, then its OS user;
     what remains goes into an "unattributed" bucket.
 32. After the unlock, the factory resumes interrupted work from the ledger.
-33. A watchdog polls the sessions (`claude agents --json --all` every 60
-    seconds) and alerts on any session that:
+33. A watchdog reads the sessions (`claude agents --json --all` every 60
+    seconds, pushed by each user's launcher, requirement 12) and alerts on any session that:
     - has been blocked too long;
     - reports working while its transcript has stopped growing;
     - is idle with subagents still in flight.
@@ -308,6 +315,10 @@ None of these has been checked on the host yet. Reports are in
     (H37). It is used by project work, dev and the board, each for its
     dependencies. The VM's disk, with every image and Docker volume, lives
     on the encrypted data volume (H12, H37).
+    - The VM's shared folder never includes board or control-plane folders,
+      because any container can mount what it holds. Board work still uses
+      containers for dependencies; it does not mount board files into them.
+      This becomes a host rule in the host change.
 39. Every container is attributed to a task. Each task has its own Docker
     socket proxy, which on create:
     - forces the labels `factory.org`, `factory.project`, `factory.task` and
@@ -399,6 +410,10 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
       `factory-board`: a collection of personas, rules packs and prompts. A
       new install picks the personas it instantiates from the collection
       **(proposed)**.
+    - The board can read the project users' space, transcripts included, so
+      it can run retros and kentra-rpir's improve commands as the owner does
+      today. What it reads is untrusted (requirement 54). Refined in the
+      board change.
     - The board's data (memory, backlogs, decision logs, rankings) stays on
       the host, in the board user's own repository, and is backed up to the
       workstation (requirement 68). The board's design is settled in the
@@ -718,6 +733,11 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   `factory-*` modules are directories in this repo, released with the
   factory. Mechanism that is reusable outside kentra stays neutral and MIT;
   the `kentra-` prefix marks kentra's own process.
+- **"Change" stays kentra-rpir's word** for one spec-and-plan unit of work;
+  **"task" is the factory's word** for anything queued. A change is one kind
+  of task. Not taken: renaming kentra-rpir's change to task (it collides
+  with Claude Code's task tools, and a change is bigger than a tracker
+  task).
 - Planned modules: `factory-control-plane`, `factory-board` and
   `factory-evals`. Not taken:
   - a separate control-plane repository with four submodules (engine, CLI,
@@ -983,11 +1003,10 @@ These are the owner's to settle before `status: agreed`.
    long-lived dev token.
 3. **The reboot notice and the phone daemon:** which OS user sends them, with
    which token kind. The admin user holds no tokens (H5).
-4. **Two host rules** proposed but not adopted:
-   - the board and control plane open no unauthenticated localhost TCP port,
-     and user-private services use Unix sockets;
-   - the VM's workspace mount never includes board or control-plane
-     directories.
+4. **A host rule** proposed but not adopted:
+   the board and control plane open no unauthenticated localhost TCP port,
+   and user-private services use Unix sockets. (The VM's shared folder rule
+   is adopted in requirement 38.)
 5. **The host spec's H13 versus the instance.** The private instance
    deviates from H13 on purpose. Either record a permanent deviation in its
    conformance file, or bring the instance into line.
@@ -995,9 +1014,9 @@ These are the owner's to settle before `status: agreed`.
    in each user's home. The choice fixes H37's one workspace mount.
 7. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
    yet.
-8. **Visibility across OS users** (critical). Each home is private (H9), so
-   the control plane cannot read other users' transcripts and statusline
-   snapshots, run their `claude agents --json`, or start their sessions. The
-   board needs visibility into projects, and the control plane into both.
+8. **The tracker, reopened.** Backlog.md with kentra-rpir's state CLI
+   (requirements 43–45), or a native tracker bundled with kentra-rpir and
+   general enough for the Board's tasks. The state CLI is built either way.
+   Backlog.md is generic, so the Board's general tasks fit it too.
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->
