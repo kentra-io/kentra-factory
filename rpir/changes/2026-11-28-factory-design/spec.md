@@ -166,6 +166,11 @@ None of these has been checked on the host yet. Reports are in
 
     The engine never listens on the network. Agents reach it only through the
     API, with authentication and role checks.
+    - Every private service on the host (the board's and the control
+      plane's) listens on a Unix socket, whose file permissions decide which
+      OS users connect. A localhost TCP port is allowed only when every
+      request carries a token, like the API's listener. This becomes a host
+      rule in the host change.
 14. The owner is identified by the Tailscale Serve identity header (H32), with
     no login page, cookie or token. A request without the owner's identity is
     refused. The console stays off until H32's checks pass on a real host.
@@ -223,7 +228,8 @@ None of these has been checked on the host yet. Reports are in
     - A change is admitted once, when its orchestrator session starts. Each
       milestone dispatch passes the admission guards again.
     - The control plane pushes to running sessions; sessions do not poll it
-      **(proposed)**. A `PreToolUse` hook refuses the orchestrator's own
+      **(approved at this level; refined in the control-plane and board
+      changes)**. A `PreToolUse` hook refuses the orchestrator's own
       `Agent` calls (those without an `agent_id`) while admission is closed,
       so running milestone leads finish and no new one starts. Messages,
       including "resume", go into the session through its inbox socket,
@@ -539,6 +545,11 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
     - pass thresholds fixed before the run;
     - each eval checked both ways, including an impossible case it must fail;
     - correctness as the gate, with efficiency only breaking ties.
+
+    How held-out cases are produced while directors drive their own
+    experiments (for example a deterministic script mining reverts, fixes
+    and findings, plus the owner's labels) is settled in the evals change
+    **(deferred)**. The owner does the labeling and the blind comparisons.
 
     An eval of fewer than about 20 tasks can only veto. Every owner label
     becomes a frozen eval case.
@@ -1003,20 +1014,12 @@ These are the owner's to settle before `status: agreed`.
    long-lived dev token.
 3. **The reboot notice and the phone daemon:** which OS user sends them, with
    which token kind. The admin user holds no tokens (H5).
-4. **A host rule** proposed but not adopted:
-   the board and control plane open no unauthenticated localhost TCP port,
-   and user-private services use Unix sockets. (The VM's shared folder rule
-   is adopted in requirement 38.)
-5. **The host spec's H13 versus the instance.** The private instance
+4. **The host spec's H13 versus the instance.** The private instance
    deviates from H13 on purpose. Either record a permanent deviation in its
    conformance file, or bring the instance into line.
-6. **Where repos and worktrees live on the data volume.** For now they sit
+5. **Where repos and worktrees live on the data volume.** For now they sit
    in each user's home. The choice fixes H37's one workspace mount.
-7. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
+6. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
    yet.
-8. **The tracker, reopened.** Backlog.md with kentra-rpir's state CLI
-   (requirements 43–45), or a native tracker bundled with kentra-rpir and
-   general enough for the Board's tasks. The state CLI is built either way.
-   Backlog.md is generic, so the Board's general tasks fit it too.
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->
