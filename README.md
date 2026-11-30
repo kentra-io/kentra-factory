@@ -18,7 +18,7 @@ cluster, are not supported. The design is tailored to this one case.
 
 | Module | What it is | Version |
 |---|---|---|
-| [`kentra-rpir`](./kentra-rpir/) | Claude Code plugin: one change runs plan, implement and review, with parallel verified milestones in worktrees and a retro read from the session transcripts. Process: [`kentra-rpir/docs/process.md`](./kentra-rpir/docs/process.md) | 0.7.1 |
+| [`kentra-rpir`](./kentra-rpir/) | Claude Code plugin: one change runs plan, implement and review, with parallel verified milestones in worktrees and a retro read from the session transcripts. Process: [`kentra-rpir/docs/process.md`](./kentra-rpir/docs/process.md) | 0.7.2 |
 | [`milestoned-plan-dag`](./milestoned-plan-dag/) | YAML plan format (a DAG of verifiable milestones), its Go CLI and its authoring skill | 0.5.0 |
 | [`kentra-skills`](./kentra-skills/) | Architecture skills: `java-hexagonal`, `testcontainers-java`, `subagent-workflow` | |
 | [`kentra-agentic-plugins`](./kentra-agentic-plugins/) | The plugin catalog: one `marketplace.json` listing each plugin by its repo | |
