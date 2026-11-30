@@ -1,15 +1,16 @@
 ---
-title: Factory design
-type: feature
+title: Factory v1
+type: epic
 status: draft
 tier: standard
 issue:
 planningLog: planning-log.jsonl
 ---
 
-This is the high-level design of kentra-factory. It collects every decision
-from the design sessions of 2026-11-26 to 2026-11-28, so plans can be cut from
-it later. Each decision appears once. Items marked **(proposed)** came from
+This is the **Factory v1** epic: the high-level design of kentra-factory and
+its breakdown into kentra-rpir changes (see Changes). It has no `plan.yaml`
+of its own; each change has its spec and plan. It collects every decision
+from the design sessions of 2026-11-26 to 2026-11-30. Each decision appears once. Items marked **(proposed)** came from
 research or Claude, and the owner did not confirm them explicitly. Items
 marked **(deferred)** were put off by the owner. The host contract itself lives
 in [`factory-host-spec/spec.md`](../../../factory-host-spec/spec.md), cited as
@@ -1017,23 +1018,57 @@ exact version in its own build.
 - Builds on the host are not capped: macOS has no cgroups, so the
   memory-pressure gate and the watchdog are the only guards.
 
+## Changes
+
+Factory v1 is built as these kentra-rpir changes. Each one gets its own spec
+and plan; the milestones below are a first cut that its plan stage revises.
+Requirements 1–4 are standing rules checked at every review. Requirement 6
+(re-planning kafka-dq and kentra-academy) is factory work, run as project
+changes once C1 has landed.
+
+| # | Change | Repo | Requirements | Depends on |
+|---|---|---|---|---|
+| C1 | kentra-rpir state CLI and Backlog.md adapter | kentra-rpir | 43–45 | the in-flight kentra-rpir change `2026-11-14-retro-learning-multi-repo` finishing review |
+| C2 | Host readiness and fleet spikes | homelab (revises its draft `2026-11-26-agent-homelab-foundation`), factory-host-spec | 5, 38, the pending H-rules, the new host rules (13, 38) | — |
+| C3 | Control-plane core | `factory-control-plane` | 7, 9–12, 13 (TCP), 15, 16, 18–34, 35 (host and processes), 36 (hard rules) | C1; C2's reports on P5–P7 and P9 |
+| C4 | Console and owner auth | `factory-control-plane` | 13 (socket), 14, 17 | C3 milestone 1; C2's report on P1 |
+| C5 | Per-task containers for dependencies | `factory-control-plane` (`resources`) | 21, 35 (containers), 37, 39–42 | C3's dispatcher; C2's reports on P2, P3 |
+| C6 | Gates and reviewer | kentra-rpir | 59, 61–64 | C1 (same repo, run after it) |
+| C7 | Project lead and the epic flow | kentra-rpir or the factory (decided in its plan) | 51, 52, Product flow | C3 (push to sessions), C6 |
+| C8 | Board v1 and vault | `factory-board`, a vault repo | 8, 36 (signals), 46–50, 53, 54, 65, 66, 68 | C3, C6, C7 |
+| C9 | Evals, R&D and bounded improvement | `factory-evals`, kentra-rpir | 55–60, 67 | C8, C6 |
+
+**Order.**
+
+```
+Wave 1:  C1 (workstation)          ||  C2 (host, owner gates)
+Wave 2:  C3                        ||  C6
+Wave 3:  C4  ||  C5  ||  C7
+Wave 4:  C8
+Wave 5:  C9
+```
+
+The owner's review time, more than seats, limits how many changes run at
+once.
+
+**Questions moved into changes.**
+
+- C2: whether the instance records a permanent deviation from H13 or comes
+  into line; where repos and worktrees live on the data volume, which fixes
+  H37's workspace mount.
+- C3: the dev-session token (a `factory session start <task>` wrapper, or a
+  long-lived dev token); the per-user launcher and the message channel in
+  detail.
+- C4: whether live attach to host sessions from the workstation is still
+  needed, and how (SSH and tmux, or the console).
+- C8: the board's design, memory research, held-out eval cases' source,
+  general tasks' columns.
+- Deferred with the phone: which OS user sends the reboot notice and runs
+  the phone daemon.
+- A later content change: content pipelines (headless DaVinci Resolve, TTS).
+
 ## Open questions
 
-These are the owner's to settle before `status: agreed`.
-
-1. **Live attach from the workstation.** Is attaching to and typing into host
-   sessions from the workstation still required? If so: over SSH and tmux,
-   or through the console?
-2. **The dev-session token:** a `factory session start <task>` wrapper, or a
-   long-lived dev token.
-3. **The reboot notice and the phone daemon:** which OS user sends them, with
-   which token kind. The admin user holds no tokens (H5).
-4. **The host spec's H13 versus the instance.** The private instance
-   deviates from H13 on purpose. Either record a permanent deviation in its
-   conformance file, or bring the instance into line.
-5. **Where repos and worktrees live on the data volume.** For now they sit
-   in each user's home. The choice fixes H37's one workspace mount.
-6. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
-   yet.
+None.
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->
