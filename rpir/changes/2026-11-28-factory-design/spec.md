@@ -435,18 +435,29 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
       tool, eval runs, cost estimates, and retros on the functions it
       supervises.
 51. Each project has one project lead, which merges product owner and tech
-    lead.
-    - It runs kentra-rpir the way the owner does: plan, implement, review and
-      retro. Each change runs in one orchestrator session, which the lead
-      drives as the owner does today: it answers the orchestrator's
-      questions and makes its decisions (Open question 10). Intent
-      questions go to the product director or the owner; the
-      lead answers only questions of fact.
+    lead. It stands in for the owner in kentra-rpir's stages, one level of
+    abstraction above the process.
+    - The owner sets a project's direction in high-level conversations, sets
+      its architectural and UI/UX frameworks once, and reviews the product
+      now and then as it is built.
+    - The lead makes the lower-order decisions within those frameworks:
+      solution design, abstractions and structure. It runs the plan stage,
+      starts the change's orchestrator, solves the orchestrator's problems,
+      makes its product and architecture decisions, and supervises the
+      merge.
+    - The orchestrator is the process-execution agent (kentra-rpir's
+      implement). The lead and the orchestrator are separate sessions; how
+      they talk is the channel of requirement 25.
+    - Directors structure how each function is done in projects:
+      architecture, product management, UI design and its process, code and
+      product quality. Whether through personas (such as a product owner
+      and tech lead split), conventions (such as a product roadmap or
+      conversations with the owner) or otherwise is experimental, and the
+      board tunes it **(deferred)**.
     - It decides features versus refactoring, starting from a fixed share of
       about 10% that it adjusts.
     - A case no rule covers goes as a question to the relevant director's
       inbox: no guessing, no meetings. Every consultation is a file.
-    - Only the product side talks to the owner about features.
     - It may split into a product owner and a tech lead once a project's
       backlog is big enough.
     - Precedence: the owner's written rules, then architecture on structure
@@ -602,7 +613,10 @@ kentra-factory/
   factory-board/             the persona collection (CEO and directors), the
                              init that instantiates chosen personas, memory
                              layout, rules packs, ranking prompts
-  factory-evals/             harness, graders, scoring (held-out cases live outside this repo, readable only by the eval user)
+  factory-evals/             harness, graders, scoring. Eval cases are the
+                             organization's data on the host, not in this
+                             repo; held-out cases are readable only by the
+                             eval user
   rpir/changes/<date>-<slug>/  change folders
   projects/                  gitignored project clones
   homelab/                   gitignored private instance
@@ -661,9 +675,10 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
 
 - **kentra-rpir change specs hold the decisions.** A module spec (for
   example `factory-control-plane/spec.md`) describes the module as it is now.
-  A change spec is the dated record of one piece of work. Not taken: ADRs (the
-  owner does not want to maintain them). Whether a separate decision log is
-  kept as well is open (Open question 6).
+  A change spec is the dated record of one piece of work; its Design section
+  records each choice with the options not taken. Not taken: ADRs (the owner
+  does not want to maintain them), and a separate decision log, which would
+  repeat the Design sections.
 - **Native Claude Code only:** CLAUDE.md, `.claude/skills/`, plugins through
   the catalog. No `AGENTS.md`, no `.agents/` and no `skills-lock.json` (the
   `npx skills` installer would recreate `.agents/`). kentra-rpir's skills
@@ -969,20 +984,13 @@ These are the owner's to settle before `status: agreed`.
 5. **The host spec's H13 versus the instance.** The private instance
    deviates from H13 on purpose. Either record a permanent deviation in its
    conformance file, or bring the instance into line.
-6. **Decision log.** The owner approved a decision log at
-   `factory-control-plane/decisions.md` (what, why, rejected options) after
-   ruling out ADRs. Is it a separate file, or does each spec's Design
-   section, with its options not taken, replace it?
-7. **Where repos and worktrees live on the data volume.** For now they sit
+6. **Where repos and worktrees live on the data volume.** For now they sit
    in each user's home. The choice fixes H37's one workspace mount.
-8. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
+7. **Content pipelines** (headless DaVinci Resolve, TTS) are not researched
    yet.
-9. **Visibility across OS users** (critical). Each home is private (H9), so
+8. **Visibility across OS users** (critical). Each home is private (H9), so
    the control plane cannot read other users' transcripts and statusline
    snapshots, run their `claude agents --json`, or start their sessions. The
    board needs visibility into projects, and the control plane into both.
-10. **The project lead and the orchestrator:** is the lead the orchestrator
-    session itself, or a separate session that wakes on each of the
-    orchestrator's questions and answers it?
 
 <!-- writer-gaps: technical gaps the review found and fixed, one per line -->
