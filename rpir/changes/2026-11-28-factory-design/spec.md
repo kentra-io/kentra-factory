@@ -108,7 +108,7 @@ None of these has been checked on the host yet. Reports are in
 | P9 | The weekly-percentage cost of one task run as `--bg`, in tmux and as `-p` can be measured and compared. Whether `--bg`'s automatic draft PR can be turned off is still unknown. | normal | unverified | — |
 | P10 | Backlog.md 1.57.4 holds one task per kentra-rpir change: the change lifecycle as columns, milestones as checklist items whose text kentra-rpir rewrites, and the main checkout's board showing the working copy at once. `backlog init --integration-mode none` writes only `backlog/config.yml`. | critical | verified | [research/backlogmd-rpir-spike.md](research/backlogmd-rpir-spike.md): spike on the laptop, source at commit 92be610; [research/tracker-choice.md](research/tracker-choice.md); untested: the board in a browser, an orchestrator writing to main while the owner has uncommitted work there, merging an integration branch into main while task files there are uncommitted, the factory host |
 | P11 | promptfoo's Claude Agent SDK provider runs on the subscription's OAuth token. | normal | unverified | — |
-| P12 | A hook can add a message to a running background session's context (`additionalContext` from `PostToolUse`, or a `Stop` hook that blocks with a reason), and a `PreToolUse` hook can refuse an `Agent` call with a reason the orchestrator reads. If wrong, implement asks the control plane before each milestone dispatch instead. | critical | unverified | — |
+| P12 | A `PreToolUse` hook on `Agent` refuses the orchestrator's milestone dispatch with a reason the model follows, under `--dangerously-skip-permissions`, and an outside process can put a message into a running or idle `--bg` session through the session's inbox socket, authenticated with its messaging token. | critical | verified | [research/session-push.md](research/session-push.md): experiments on Claude Code 2.1.332 on the workstation, official docs, changelog; untested: the factory host, a sender under another OS user, hour-long runs and compaction, delivery during a busy turn, a deny under a prompt pushing to continue |
 
 ## Requirements
 
@@ -216,10 +216,17 @@ None of these has been checked on the host yet. Reports are in
     - A change is admitted once, when its orchestrator session starts. Each
       milestone dispatch passes the admission guards again.
     - The control plane pushes to running sessions; sessions do not poll it
-      **(proposed)**. A hook in every factory session adds the session's
-      pending messages from the control plane to its context (P12), and a
-      `PreToolUse` hook refuses a milestone dispatch while admission is
-      closed, with the reason.
+      **(proposed)**. A `PreToolUse` hook refuses the orchestrator's own
+      `Agent` calls (those without an `agent_id`) while admission is closed,
+      so running milestone leads finish and no new one starts. Messages,
+      including "resume", go into the session through its inbox socket,
+      with the session's messaging token, which also wakes an idle session
+      (P12). The socket belongs to the session's OS user, so the sender runs
+      as that user (Open question 8).
+    - Each factory session's system prompt names the control plane as
+      authoritative, and the orchestrator's skill states the pause protocol;
+      without that framing the model may acknowledge a message and not act
+      on it.
     - The same channel carries the project lead's answers to the
       orchestrator (requirement 51).
 26. The thresholds (90%, 2%, 70%) are starting values, and they are
