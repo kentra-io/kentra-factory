@@ -1061,8 +1061,9 @@ once.
   detail.
 - C4: whether live attach to host sessions from the workstation is still
   needed, and how (SSH and tmux, or the console).
-- C8: the board's design, memory research, held-out eval cases' source,
-  general tasks' columns.
+- C8: the board's design, memory research, general tasks' columns.
+- C9: how held-out eval cases are produced while directors drive their
+  experiments.
 - Deferred with the phone: which OS user sends the reboot notice and runs
   the phone daemon.
 - A later content change: content pipelines (headless DaVinci Resolve, TTS).
