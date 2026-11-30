@@ -62,6 +62,8 @@ conversation. Both drifted after 2026-11-27.
 6. Self-improvement replaces rules and skills rather than adding to them, so
    the harness stays at a fixed size.
 7. Quality rests on gates the agents cannot edit.
+8. The factory works one level above a kentra-rpir change, at the level of
+   an epic (see Design, Product flow).
 
 ## Non-goals
 
@@ -736,6 +738,18 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   Horthy and John Kim are trusted authors. Research takes its time. Spikes
   run isolated, on localhost only, without touching the owner's workloads
   **(proposed)**.
+
+### Product flow
+
+- **Epics above changes.** A kentra-rpir change is a detailed design of a
+  small piece of work. The owner works one level higher: planning with the
+  owner is much less detailed, and produces a clear high-level picture of
+  the product's roadmap, priorities and goals. From that idea alone, agents
+  build the product autonomously: the project lead breaks it into
+  kentra-rpir changes, plans, builds and merges them, and the owner reviews
+  the product now and then (requirement 51).
+- Whether this becomes a module of kentra-rpir or lives in the factory is
+  open **(deferred)**.
 
 ### Modules and naming
 
