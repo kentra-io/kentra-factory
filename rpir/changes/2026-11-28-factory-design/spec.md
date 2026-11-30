@@ -1030,7 +1030,7 @@ changes once C1 has landed.
 
 | # | Change | Repo | Requirements | Depends on |
 |---|---|---|---|---|
-| C1 | kentra-rpir state CLI and Backlog.md adapter | kentra-rpir | 43–45 | the in-flight kentra-rpir change `2026-11-14-retro-learning-multi-repo` finishing review |
+| C1 | kentra-rpir state CLI and Backlog.md adapter | kentra-rpir | 43–45 | kentra-rpir 0.7.2 (the improve-plugin release in progress) landing first, since both edit the stage skills |
 | C2 | Host readiness and fleet spikes | homelab (revises its draft `2026-11-26-agent-homelab-foundation`), factory-host-spec | 5, 38, the pending H-rules, the new host rules (13, 38) | — |
 | C3 | Control-plane core | `factory-control-plane` | 7, 9–12, 13 (TCP), 15, 16, 18–34, 35 (host and processes), 36 (hard rules) | C1; C2's reports on P5–P7 and P9 |
 | C4 | Console and owner auth | `factory-control-plane` | 13 (socket), 14, 17 | C3 milestone 1; C2's report on P1 |
@@ -1087,8 +1087,9 @@ once.
 
 **Questions moved into changes.**
 
-- C2: whether the instance records a permanent deviation from H13 or comes
-  into line; where repos and worktrees live on the data volume, which fixes
+- C2: retiring the private instance's architecture document to a pointer
+  to this spec; whether the instance records a permanent deviation from H13
+  or comes into line; where repos and worktrees live on the data volume, which fixes
   H37's workspace mount.
 - C3: the dev-session token (a `factory session start <task>` wrapper, or a
   long-lived dev token); the per-user launcher and the message channel in
