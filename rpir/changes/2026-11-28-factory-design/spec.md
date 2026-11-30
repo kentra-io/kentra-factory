@@ -402,7 +402,8 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
       integration branch's merge. Cancelling a change commits its task too,
       since it never merges.
     - The control plane reads `backlog task list --json` per project, and the
-      console shows it. `backlog browser` serves an editable board with no login, which any
+      console shows it. The console's task view is read-only: agents change
+      task state through kentra-rpir, never through a board UI. `backlog browser` serves an editable board with no login, which any
       agent on the host could reach, so it is for
       standalone kentra-rpir users and the owner's workstation; on the factory
       host the console is the only board view.
