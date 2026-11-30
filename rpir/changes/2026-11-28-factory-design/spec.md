@@ -1021,7 +1021,8 @@ exact version in its own build.
 ## Changes
 
 Factory v1 is built as these kentra-rpir changes. Each one gets its own spec
-and plan; the milestones below are a first cut that its plan stage revises.
+and plan; the milestones below are a first cut that its plan stage
+revises.
 Requirements 1–4 are standing rules checked at every review. Requirement 6
 (re-planning kafka-dq and kentra-academy) is factory work, run as project
 changes once C1 has landed.
@@ -1037,6 +1038,38 @@ changes once C1 has landed.
 | C7 | Project lead and the epic flow | kentra-rpir or the factory (decided in its plan) | 51, 52, Product flow | C3 (push to sessions), C6 |
 | C8 | Board v1 and vault | `factory-board`, a vault repo | 8, 36 (signals), 46–50, 53, 54, 65, 66, 68 | C3, C6, C7 |
 | C9 | Evals, R&D and bounded improvement | `factory-evals`, kentra-rpir | 55–60, 67 | C8, C6 |
+
+**First-cut milestones.**
+
+- **C1:** the state CLI and its state file; the stages, the orchestrator and
+  the graph pane switch to it; the Backlog.md adapter (setup, projection,
+  commit points); tests, docs, and turning it on in kentra-factory with
+  cards for C2–C9. Spiked inside: merging into main with uncommitted task
+  files, the board in a browser.
+- **C2:** users and sudo (removing the temporary sudo rule); Claude Code
+  login and `claude daemon run` under launchd, spiking P5–P7 and P9; Colima
+  as a LaunchDaemon after the unlock, surviving a lock and unlock (P2, P3);
+  tagging the node, the tailnet policy and Serve to a Unix socket (P1);
+  conformance green and the host-spec amendments the spikes force.
+- **C3:** Spring Boot and Modulith skeleton, SQLite ledger, OpenAPI and the
+  `factory` wrapper (P4); the project and task registry reading
+  `backlog task list --json`; session tokens and role checks; usage
+  readings, the pace line and ccusage shares; the dispatcher, the queue,
+  the per-user launcher and the message channel; the watchdog and session
+  index; host and process observation with the memory-pressure gate.
+- **C4:** the Unix-socket listener that trusts the identity header only
+  there (or the small auth-process fallback); the console views; the H32
+  checks on the host gate turning it on. If P1 verifies cleanly, C4 may fold
+  into C3.
+- **C5:** the per-task socket proxy with its allowlist and body checks;
+  labels, cgroup parent and default limits; cleanup by label with Ryuk off,
+  and `fstrim`; container collectors in the ledger.
+- **C6:** the per-project `prove` with receipts; the oracle lock and the
+  refactor audit; the specialist reviewer with its finding verifier;
+  `policy.yml` tiers; dogfooding on a C3 milestone. P8 is spiked early.
+- **C7, C8, C9** are cut in their own plan stages: they depend on what C3
+  and C6 deliver. C9 spikes P11 early, since a refutation changes the eval
+  harness.
 
 **Order.**
 
