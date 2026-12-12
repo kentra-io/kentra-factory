@@ -5,6 +5,7 @@ status: agreed
 tier: standard
 issue: .#m-0
 planningLog: planning-log.jsonl
+changes: [kentra-rpir#2026-11-30-state-cli-backlog]
 ---
 
 This is the **Factory v1** epic: the high-level design of kentra-factory and
