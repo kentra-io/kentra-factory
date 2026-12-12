@@ -380,14 +380,30 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
 45. kentra-rpir records a change's state with its own state CLI, which every
     stage and the implement orchestrator call instead of editing state files
     by hand. Session transcripts are no longer a source of state.
-    - The source of truth is the change's state in its integration worktree.
-      kentra-rpir keeps a copy in the main worktree, so readers on main need
-      no worktree paths. Before implement there is no integration worktree,
-      and the main worktree holds the state.
+    - The source of truth is an event log in the change folder's `.local/`
+      in the main checkout of the machine running the change, with a state
+      file derived from it. Live progress never goes through git; other
+      machines view it on that machine. The design is C1's spec,
+      `kentra-rpir/rpir/changes/2026-11-30-state-cli-backlog/spec.md`.
+    - Commits happen only at stage boundaries. Plan approval commits on
+      main; from implement on, the change's status, spec and plan edits,
+      impl-report and findings are committed on its integration branch,
+      which is squash-merged as one merge request. A machine without the
+      change's log reads its status from the pushed integration branch.
+    - A machine working on a change holds a claim, a create-only ref
+      `refs/rpir/claims/<change>` on the remote, taken when a stage starts
+      and released when it ends, so a change picked up anywhere is never
+      picked up again elsewhere. In a factory-managed repository
+      (`factory: true`) a stage refuses to run without a claim, tracked mode
+      and the Backlog.md tracker.
+    - An epic is a change folder with `type: epic` listing its changes; a
+      change names its epic with `epic: <repo>#<folder>`. With the tracker
+      on, an epic is a Backlog.md milestone and a change's Backlog.md task
+      lives on its epic's board.
     - With `tracker: backlog`, the state CLI also writes the change's task
       through the `backlog` CLI, on every state change: the column, and one
-      checklist item per milestone whose text carries the milestone's phase,
-      checked when the milestone merges. The task is derived, so the state
+      checklist item per milestone whose text carries the milestone's status,
+      checked when the milestone is done. The task is derived, so the state
       CLI can rewrite it from the state at any time.
     - Each project has one canonical checkout on the host. A change is
       usually planned in its main worktree, which is not a rule. Each change's
@@ -396,11 +412,10 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
     - Task files are edited only in the main worktree, never on a change
       branch, so change merges never conflict on them and the board shows
       every change's current state.
-    - `backlog/` is tracked in git by default. Phase and milestone updates
-      stay uncommitted in the main worktree; task files are committed with
-      the commits a stage already makes on main: the plan's approval and the
-      integration branch's merge. Cancelling a change commits its task too,
-      since it never merges.
+    - `backlog/` is tracked in git by default. Milestone updates stay
+      uncommitted in the main worktree of the running machine; the task file
+      is committed on its board's main at each stage boundary, in a commit
+      holding only that file.
     - The control plane reads `backlog task list --json` per project, and the
       console shows it. The console's task view is read-only: agents change
       task state through kentra-rpir, never through a board UI. `backlog browser` serves an editable board with no login, which any
@@ -1030,7 +1045,7 @@ changes once C1 has landed.
 
 | # | Change | Repo | Requirements | Depends on |
 |---|---|---|---|---|
-| C1 | kentra-rpir state CLI and Backlog.md adapter | kentra-rpir | 43–45 | kentra-rpir 0.7.2 (the improve-plugin release in progress) landing first, since both edit the stage skills |
+| C1 | kentra-rpir state CLI, stage flow, claims and Backlog.md adapter (`rpir/changes/2026-11-30-state-cli-backlog`) | kentra-rpir | 43–45 | kentra-rpir 0.7.2 (released) |
 | C2 | Host readiness and fleet spikes | homelab (revises its draft `2026-11-26-agent-homelab-foundation`), factory-host-spec | 5, 38, the pending H-rules, the new host rules (13, 38) | — |
 | C3 | Control-plane core | `factory-control-plane` | 7, 9–12, 13 (TCP), 15, 16, 18–34, 35 (host and processes), 36 (hard rules) | C1; C2's reports on P5–P7 and P9 |
 | C4 | Console and owner auth | `factory-control-plane` | 13 (socket), 14, 17 | C3 milestone 1; C2's report on P1 |
