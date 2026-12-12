@@ -3,7 +3,7 @@ title: Factory v1
 type: epic
 status: agreed
 tier: standard
-issue:
+issue: .#m-0
 planningLog: planning-log.jsonl
 ---
 
