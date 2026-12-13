@@ -805,6 +805,19 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
   the owner for the CLI, then reversed in favour of Java and Restish), and
   shell scripts over SQLite. Pins: Java 25, the minimum and current LTS; Spring Boot,
   the newest compatible version (H29 and its dependency table).
+- **Every Java app is hexagonal, by `kentra-skills:java-hexagonal`**
+  (kentra-skills 0.4.0 or later). Today the control plane is the only one.
+  - Each Spring Modulith module is a hexagon. Modules sit at the top of the
+    package tree and layers inside each (`…ledger.domain`,
+    `…ledger.application.in`), which departs from the skill's layer-first
+    layout files; its layer rules hold unchanged.
+  - The domain and application services are framework-free. Spring stays
+    in adapters and the composition root.
+  - Unit and domain-with-fakes tests run without Spring. Integration tests
+    boot the Spring context against Testcontainers dependencies, with no
+    mocked beans. `ApplicationModules.verify()` and ArchUnit check the
+    module boundaries and layers.
+  - A throwaway spike probe is exempt.
 - **SQLite.** It holds the ledger, and **(proposed)** the downsampled
   resource time series.
   The plan is to migrate if it grows complex. Not taken: Postgres.
@@ -1111,7 +1124,8 @@ once.
   long-lived dev token); the per-user launcher and the message channel in
   detail.
 - C4: whether live attach to host sessions from the workstation is still
-  needed, and how (SSH and tmux, or the console).
+  needed, and how (SSH and tmux, or the console); the console UI's
+  technology (`console-ui/`).
 - C8: the board's design, memory research, general tasks' columns.
 - C9: how held-out eval cases are produced while directors drive their
   experiments.
