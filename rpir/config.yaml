@@ -2,3 +2,5 @@ project: kentra-factory
 track: true
 tracker: backlog
 constitution: false
+roles:
+  implementer: { agent: "kentra-rpir:implementer", model: opus }
