@@ -1,10 +1,13 @@
 ---
 id: TASK-1
 title: 'C1: kentra-rpir state CLI, stage flow, claims and Backlog.md adapter'
-status: Implementing
+status: In review
 assignee: []
 created_date: '2026-12-12T23:48:45Z'
-labels: []
+updated_date: '2026-12-13T13:42:17Z'
+labels:
+  - tier:standard
+  - waiting:owner
 milestone: m-0
 dependencies: []
 references:
