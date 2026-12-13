@@ -811,8 +811,8 @@ kentra-rpir, and janitors are ordinary plugins **(proposed)**.
     package tree and layers inside each (`…ledger.domain`,
     `…ledger.application.in`), which departs from the skill's layer-first
     layout files; its layer rules hold unchanged.
-  - The domain and application services are framework-free. Spring stays
-    in adapters and the composition root.
+  - Only the domain is framework-free. Spring may run the whole
+    application layer: adapters and the composition root.
   - Unit and domain-with-fakes tests run without Spring. Integration tests
     boot the Spring context against Testcontainers dependencies, with no
     mocked beans. `ApplicationModules.verify()` and ArchUnit check the
