@@ -27,6 +27,14 @@ no usernames, hostnames, tailnet names, addresses or home paths. A private
 instance lives in a gitignored directory and conforms to `factory-host-spec`
 through its own conformance file.
 
+## Keep the nightly scan alive
+
+GitHub disables this repo's scheduled workflows after 60 days without repository
+activity. At the start of a session, run
+`git fetch -q origin main && git log -1 --format=%cr FETCH_HEAD`. When the last
+commit is more than 30 days old, open your first reply by telling the user its
+age and reminding them to push something, such as a submodule bump.
+
 ## Projects
 
 `projects/` is gitignored. Each project under it (`kafka-dq`,
