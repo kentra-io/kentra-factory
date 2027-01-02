@@ -32,12 +32,15 @@ conformance file says how.
 | `<socket-args>` | The arguments with which the control plane's build binds the console to `<socket-path>` |
 | `<owner-login>` | The owner's Tailscale login |
 | `<tailnet>` | The tailnet's MagicDNS suffix |
+| `<host-tailnet-ip>` | The host's Tailscale IP address |
+| `<version>` | The Claude Code version recorded in the conformance file (H26) |
 | `<workspace-path>` | The one host path mounted into the container VM, on the data volume |
 | `<research-user>`, `<eval-user>` | The planned users of H33 and H34 |
 
 `$DATA` below means `/Volumes/<data-volume>`. `<socket-path>` means
-`$DATA/home/<control-user>/run/console.sock`. `<colima-home>` means
-`$DATA/home/<control-user>/colima`.
+`$DATA/home/<control-user>/run/console.sock`. `<colima-home>` is the
+directory recorded in the conformance file for H37, on the data volume inside
+`<control-user>`'s home.
 
 A `Verify` heading says when the volume must be unlocked or locked; checks
 that read homes on `$DATA` need it unlocked.
@@ -103,12 +106,16 @@ split the figures and the limits.
 Verify (volume unlocked):
 
 ```sh
-for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" -i claude auth status; done  # the same account for all
+sudo -u <dev-user> -i claude auth status   # logged in to the subscription account
 for u in <agent-user> <board-user>; do
-  sudo -u "$u" -i sh -c 'CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/secrets/claude-oauth-token) claude auth status'  # the same account
-done
+  sudo -u "$u" -i sh -c 'CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/secrets/claude-oauth-token) claude auth status'
+done   # "authMethod": "oauth_token" for both: the token is in use and no API key overrides it
 sudo grep -rl 'sk-ant-api' $DATA/home/*/secrets   # prints nothing: no API key of another account
 ```
+
+`claude auth status` names no account for a token. [manual] The owner confirms
+that each token of `<agent-user>` and `<board-user>` was made with `claude
+setup-token` while signed in to `<dev-user>`'s subscription account.
 
 ## Users and boundaries
 
@@ -183,7 +190,7 @@ sudo -l -U <agent-user>   # not allowed to run sudo
 - It has the same limits as `<agent-user>` in H7: no write access to the
   tools, services or privileges listed there, and no `sudo` rights.
 - `<agent-user>` cannot read its files or the environment of its processes.
-- No key that an agent uses is authorized for it (H17).
+- No key provisioned for an agent is authorized for it (H17).
 
 Why: the boundary between project work and managing the system is the
 control plane's main security boundary, and the OS user is what holds it. On
@@ -248,14 +255,24 @@ Why: with no prompts, the user an agent runs as is the only limit on what it
 can touch. A separate user is not a strong sandbox: `/tmp`, the network and
 world-readable files stay shared.
 
-Verify, while agents run:
+Verify, while agents run. The first two lines read the permission mode from
+process command lines, so they cover only sessions started in the
+foreground: a `--bg` session runs in the workers `claude daemon run`,
+`claude bg-pty-host` and `claude bg-spare`, whose command lines never show the
+flag. The second line skips those workers, and processes that match `claude`
+only through a path such as `.claude/`:
 
 ```sh
 ps -axo user=,command= | grep -- '--dangerously-skip-permissions' | grep -v grep | awk '{print $1}' | sort -u
 # only <agent-user>, <board-user> and <dev-user>
-for u in <agent-user> <board-user>; do pgrep -lfu "$u" claude | grep -v -- --dangerously-skip-permissions; done  # prints nothing
+for u in <agent-user> <board-user>; do
+  pgrep -lfu "$u" claude | awk '$2 ~ /(^|\/)claude$/ && $3 != "bg-pty-host" && $3 != "bg-spare" && !($3 == "daemon" && $4 == "run") && !/--dangerously-skip-permissions/'
+done  # prints nothing
 sudo grep -l bypassPermissions /Users/<admin-user>/.claude/settings.json /var/root/.claude/settings.json 2>/dev/null  # prints nothing
 ```
+
+No check reads the permission mode of a background session yet: `claude
+agents --json` shows no field for it.
 
 ### H11. Narrow sudo
 
@@ -305,16 +322,17 @@ ls -ld $DATA $DATA/home                                                    # roo
 - `<data-volume>` is locked after every boot until the owner unlocks it.
 - Its passphrase is not stored on the host: not in a file, a script, an
   exported environment variable, the System keychain or any user's keychain.
-- The passphrase is generated (as in setup.md, Prerequisites) and is not the
-  password of any account.
+- The passphrase is strong and the owner memorizes it. It is not the password
+  of `<dev-user>`, `<agent-user>`, `<board-user>`, `<control-user>` or any
+  later per-task user.
 - Nobody accepts the macOS "Remember this password in my keychain" option,
   and nobody logs in to the desktop while the volume is locked.
 - Automatic login is off and `/etc/kcpassword` does not exist.
 
 Why: a stored passphrase would unlock the volume for whoever holds the
-machine. With FileVault off (H15) the account password hashes on the boot
-volume can be read off the machine, so a passphrase equal to a password could
-be attacked through the weaker of the two. Automatic login opens a desktop
+machine. With FileVault off (H15) the password hashes of the users above, on
+the boot volume, can be read off the machine, so a passphrase equal to one of
+their passwords could be attacked through the weaker of the two. Automatic login opens a desktop
 session, which offers to remember the passphrase, and stores the login
 password, lightly obfuscated, on the boot volume.
 
@@ -335,15 +353,19 @@ Then, after the unlock:
 for kc in $DATA/home/*/Library/Keychains/*; do sudo security dump-keychain "$kc" 2>/dev/null | grep -ci <volume-uuid>; done  # 0 on every line
 ```
 
-[manual] Confirm the passphrase was generated and is no account's password.
+[manual] The owner confirms the passphrase is strong, memorized, and not the
+password of any user named above.
 
 ### H14. Unlock over SSH
 
 - `<admin-user>` unlocks `<data-volume>` over SSH with `unlock`, with no
   desktop login and without `sudo` for the unlock itself.
-- `unlock` is `/usr/local/bin/unlock`, `root:wheel`, mode 755. It reads the
-  passphrase from the terminal with echo off and passes it on stdin to
-  `diskutil apfs unlockVolume <volume-uuid> -stdinpassphrase`.
+- `unlock` is `/usr/local/bin/unlock`, `root:wheel`, mode 755. When stdin is
+  a terminal it reads the passphrase there with echo off. When stdin is not a
+  terminal it reads one line from stdin (`IFS= read -r`) and echoes nothing,
+  so the owner's machine can pipe the passphrase in (H20). Either way it
+  passes the passphrase with `printf %s` on stdin to `diskutil apfs
+  unlockVolume <volume-uuid> -stdinpassphrase`, never in an argument.
 - When the volume is already unlocked it says so and does not prompt.
 - After the unlock it starts every factory service (H23) through
   `sudo -n /usr/local/libexec/start-factory-services`, its only use of `sudo`.
@@ -356,6 +378,17 @@ Verify, from the laptop after a restart:
 ```sh
 ssh -t <admin-user>@<host> unlock   # Unlocked and mounted APFS Volume
 ssh -t <admin-user>@<host> unlock   # <data-volume> is already unlocked
+```
+
+Then, after another restart, pipe the passphrase from the owner's store
+(H20) without `-t`. `<store command>` prints the passphrase, for example an
+`age --decrypt` of the store:
+
+```sh
+<store command> | ssh <admin-user>@<host> unlock   # Unlocked and mounted APFS Volume
+ssh <admin-user>@<host> "launchctl print system | grep '<label-prefix>\.'"   # note the PIDs
+<store command> | ssh <admin-user>@<host> unlock   # <data-volume> is already unlocked
+ssh <admin-user>@<host> "launchctl print system | grep '<label-prefix>\.'"   # the same PIDs: nothing started twice
 ssh <admin-user>@<host> "stat -f '%Sp %Su:%Sg' /usr/local/bin/unlock"  # -rwxr-xr-x root:wheel
 ssh <admin-user>@<host> 'grep -n sudo /usr/local/bin/unlock'          # only the start-factory-services line
 ```
@@ -414,9 +447,9 @@ Key expiry: [manual] the Tailscale admin console shows `<host-tag>` and
 - Authorized keys are only root-owned files in
   `/etc/ssh/authorized_keys/<user>`, outside the data volume, so login works
   before the unlock. sshd reads no key file in a user's home.
-- No key that an agent uses is authorized for `<admin-user>`. Such a key has
-  the `restrict` option and appears only in the `<dev-user>` and
-  `<agent-user>` files.
+- No key provisioned for an agent is authorized for `<admin-user>` or
+  `<board-user>`. Such a key has the `restrict` option and appears only in
+  the `<dev-user>` and `<agent-user>` files.
 - SSH also answers on the local network, by design; the firewall state is
   recorded in the conformance file.
 
@@ -424,7 +457,10 @@ Why: keys cannot be guessed, and the owner must be able to log in to unlock
 the volume that holds the users' homes. A key file in a home could be changed
 by its user, so an agent could add a key and keep a login. An agent's key on
 the admin user would lead from that agent to root, and on the board user
-from project work to the board's credentials.
+from project work to the board's credentials. Accepted: the owner's own key
+is authorized for every SSH user, and an agent running as the owner on the
+owner's machine can use it; `sudo` as `<admin-user>` still needs that user's
+password, apart from H11's one rule.
 
 Verify:
 
@@ -497,21 +533,36 @@ The keychain checks of H5 cover the admin and System keychains.
 
 ### H20. Passphrases never pass through an agent
 
-- The owner types every passphrase at a prompt in the owner's own terminal.
+- The owner supplies every passphrase from the owner's own machine: typed at
+  a prompt in the owner's own terminal, or piped from a store on that
+  machine into `unlock` (H14).
+- Such a store asks for the owner's fingerprint or login password in a system
+  dialog on every decryption, so a process running as the owner, an agent
+  included, cannot read the passphrase without the owner's approval.
 - No agent prompts for, receives, reads or relays a passphrase, and no
   passphrase appears in an agent's transcript, environment or files.
 
 Why: anything an agent sees can end up in a transcript, a log or a model
-request.
+request. Agents may run as the owner on the owner's machine, so a store they
+could open silently, such as the login keychain, would hand them the
+passphrase.
 
 Verify:
 
 ```sh
-grep -n 'stty -echo' /usr/local/bin/unlock  # the passphrase is read from the terminal, not from a file or argument
-sudo -l -U <agent-user>                     # not allowed to run sudo, so no agent can drive the unlock
+grep -nE 'stty -echo|IFS= read -r P' /usr/local/bin/unlock  # the passphrase is read from the terminal or stdin
+grep -nE 'read .*<' /usr/local/bin/unlock            # prints nothing: no read from a file
+sudo -l -U <agent-user>                              # not allowed to run sudo, so no agent can drive the unlock
 ```
 
 [manual] Confirm that no factory workflow asks for a passphrase.
+
+[laptop] If the owner keeps a store: decrypt it once and confirm the system
+dialog asks for the fingerprint or login password. Residual risk, which the
+store does not remove: an agent running as the owner can raise the same
+dialog itself, or change the command, the tools or the shell startup files
+the owner unlocks with and capture the passphrase at the next approved
+unlock. The owner approves only dialogs they started.
 
 ### H21. One file per secret
 
@@ -564,11 +615,24 @@ Verify: [manual] compare the list with the files in each `~/secrets/` and with
 - No factory service process runs while the volume is locked. `unlock` starts
   each one with `launchctl kickstart`, through `start-factory-services`
   (H11).
+- A service whose program reads or writes the data volume outside its user's
+  home holds a privacy (TCC) grant for that program, Full Disk Access or
+  Removable Volumes, given once at the screen and again after an upgrade
+  changes the program's path. No plist key grants it.
+- A service whose program is a quarantined download, such as a Homebrew Cask
+  binary, has its `com.apple.quarantine` attribute cleared before launchd
+  runs it.
 
 Why: a service started before the unlock would find no home and could write
 state to the boot volume. launchd refuses to start a job whose working
 directory is missing (exit 78, `EX_CONFIG`). With `KeepAlive` it retries, so
-a job may also start by itself once the volume is mounted.
+a job may also start by itself once the volume is mounted. Under launchd the
+program is its own responsible process, and with nobody logged in the system
+`tccd` refuses `kTCCServiceSystemPolicyRemovableVolumes` for the data volume,
+which is removable when it sits on an external drive; Claude Code's `--bg`
+sessions then crash before init. With nobody logged in, `syspolicyd` also
+denies a Gatekeeper check that needs a prompt, and launchd records
+`OS_REASON_EXEC`.
 
 Verify (the last line with the volume locked):
 
@@ -580,16 +644,34 @@ for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do plutil -extract UserN
 pgrep -lu <agent-user>; pgrep -lu <board-user>; pgrep -lu <control-user>   # prints nothing
 ```
 
+With the volume unlocked, for every program a service runs, including the
+binaries its wrapper `exec`s, as listed per service in the conformance file:
+
+```sh
+for p in <service programs>; do xattr "$p" | grep -q com.apple.quarantine && echo "quarantined: $p"; done   # prints nothing
+```
+
+[manual] System Settings, Privacy & Security, Full Disk Access or Removable
+Volumes lists, switched on, every service program that reads or writes the
+data volume outside its user's home.
+
 ### H24. Services restart when they exit
 
-- Every long-running factory service sets `KeepAlive`.
+- Every long-running factory service sets `KeepAlive`, except the container
+  VM (H37), which `start-factory-services` starts after the unlock and the
+  lock procedure stops.
 
-Why: nothing else restarts a supervisor that crashes.
+Why: nothing else restarts a supervisor that crashes. `KeepAlive` on the VM
+would start it at boot, where it fails until the unlock, and would restart it
+during H37's stop procedure before a lock. Accepted: a crashed VM stays down
+until the next unlock, or until the owner or a later control-plane change
+restarts it.
 
 Verify:
 
 ```sh
-for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do plutil -extract KeepAlive raw "$f"; done  # true, or a dictionary
+for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do [ "$f" = /Library/LaunchDaemons/<label-prefix>.colima.plist ] || plutil -extract KeepAlive raw "$f"; done  # true, or a dictionary
+plutil -extract KeepAlive raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # an error: the VM's plist has no KeepAlive
 ```
 
 ### H25. Services read credentials from secret files
@@ -597,6 +679,10 @@ for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do plutil -extract KeepA
 - A service's credentials reach it at start from files in its user's
   `~/secrets/`, through a wrapper script on the data volume.
 - Claude Code under launchd authenticates with `CLAUDE_CODE_OAUTH_TOKEN`.
+- Claude Code removes `CLAUDE_CODE_OAUTH_TOKEN` from the environment of the
+  Bash commands it runs, so a command an agent runs that needs the token (a
+  nested `claude`, an API call) reads it from `~/secrets/claude-oauth-token`
+  itself, never from the parent session's environment.
 - No plist contains a secret.
 
 Why: plists sit on the boot volume and are world-readable, and the keychain
@@ -620,8 +706,17 @@ sudo grep -lE 'sk-ant-|ghp_|gho_|github_pat_' $DATA/home/*/bin/*   # prints noth
 - `cleanupPeriodDays` in each user's `~/.claude/settings.json` is the value
   recorded in the conformance file, chosen so that retros can read old
   transcripts.
+- Every Claude Code install or upgrade re-applies H23's quarantine clearing
+  and Full Disk Access grant to `/opt/homebrew/Caskroom/claude-code/<version>/claude`,
+  which the conformance file lists among H23's service programs.
 
 Why: an unattended fleet must not change behaviour under a silent upgrade.
+The quarantine attribute and the grant both belong to the versioned Caskroom
+path, which changes with every version: a new version arrives quarantined and
+without the grant, and a Claude Code LaunchDaemon then fails at boot or its
+sessions crash. Homebrew offers no install option that skips the attribute,
+so each install clears it. The grant gives Claude Code every file the OS
+user it runs as can read, a trust the factory already places in it (H10).
 
 Verify (volume unlocked):
 
@@ -633,6 +728,46 @@ for u in <dev-user> <agent-user> <board-user>; do
   sudo plutil -extract cleanupPeriodDays raw $DATA/home/$u/.claude/settings.json        # the recorded value
 done
 ```
+
+H23's Verify covers the quarantine attribute and the grant.
+
+### H38. Private services listen on Unix sockets
+
+- Every factory service that answers requests, such as the control plane and
+  the board, listens on a Unix socket, whose file permissions decide which OS
+  users connect.
+- It listens on a localhost TCP port (`127.0.0.1` or `::1`) only when every
+  request on it carries a token, and it refuses a request without one.
+- No factory service listens on a routable interface.
+- Exempt: the localhost ports the container VM forwards for containers that
+  publish a port (H37), such as a Testcontainers dependency. They reach a
+  container, not a factory service.
+- Exempt: the container VM's SSH forward, one `limactl usernet` listener of
+  `<control-user>` on a `127.0.0.1` port that changes on each VM start. It
+  reaches the VM's sshd, which accepts only the VM's public key, and the
+  conformance file records it by process, not by port.
+
+Why: any local user, and any container (H37), can connect to a loopback port
+and send any header, so a port without a token check is open to every agent.
+A Unix socket's directory mode limits who connects, and Tailscale Serve
+reaches a socket (H32).
+
+Verify (volume unlocked, while the services run and no container publishes a
+port):
+
+```sh
+for u in <agent-user> <board-user> <control-user>; do sudo lsof -nP -a -iTCP -sTCP:LISTEN -u "$u"; done
+# nothing, or only 127.0.0.1 and [::1] ports listed in the conformance file,
+# and <control-user>'s limactl on the VM's SSH forward
+netstat -anv -p tcp | grep LISTEN | grep limactl
+# one line, 127.0.0.1.<ssh-port> with process limactl; no *.53 or other non-loopback address
+ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p <ssh-port> probe@127.0.0.1 true
+# Permission denied (publickey)
+```
+
+[manual] For each port in the conformance file, a request without a token is
+refused: `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:<port>/`
+prints 401 or 403.
 
 ## Restart behaviour
 
@@ -691,8 +826,9 @@ pgrep -lu <control-user> java
 ### H30. Localhost only
 
 - The control plane listens only on the host: on the Unix socket
-  `<socket-path>`, and optionally on `127.0.0.1:<port>` (and `::1`). It
-  never listens on a routable interface.
+  `<socket-path>`, and optionally on `127.0.0.1:<port>` (and `::1`), where
+  every request carries a token (H38). It never listens on a routable
+  interface.
 - The socket's directory is owned by `<control-user>`, mode 700, so only
   `<control-user>` and root can connect.
 - The console is served only on the socket.
@@ -749,8 +885,13 @@ Status: being verified.
   `tailscale serve` configuration.
 
 Why: the console is how the owner changes budgets, so only the owner may use
-it, and the agents share the host. These premises come from Tailscale's
-documented behaviour and are not yet tested on a host.
+it, and the agents share the host. Tested on a host with Tailscale 1.104.7:
+Serve proxies HTTPS on 443 to a Unix socket, adds the owner's
+`Tailscale-User-Login` to requests from the owner's device, adds none to
+requests from the tagged host, and replaces or drops a forged
+`Tailscale-User-*` header from either. Serve's configuration survives a
+reboot, and an app behind it that starts after the unlock is reached again
+without changing Serve.
 
 Verify (volume unlocked):
 
@@ -765,16 +906,48 @@ sudo -u <agent-user> curl -s -o /dev/null -w '%{http_code}\n' https://<host>.<ta
 [laptop] Open `https://<host>.<tailnet>` in a browser signed in to Tailscale:
 the console shows the owner.
 
+[laptop] A forged header never wins. With MagicDNS off on the laptop, add
+`--resolve <host>.<tailnet>:443:<host-tailnet-ip>`:
+
+```sh
+curl -sS -H 'Tailscale-User-Login: forged@example.com' https://<host>.<tailnet>/
+# the owner's identity or a refusal, never forged@example.com
+```
+
 ### H37. One container VM, owned by the control-plane user
 
 - Containers run in one Colima VM (`vz` virtualisation), shared by project
   work, `<dev-user>` and `<board-user>`.
 - It runs as the LaunchDaemon `<label-prefix>.colima` under `<control-user>`
-  and follows H23 to H25. `COLIMA_HOME` and `LIMA_HOME` are under
-  `<colima-home>`, so the VM disk, images and volumes are on the data volume.
-- The VM mounts no host path except `<workspace-path>`.
+  and follows H23 to H25, with H24's exemption. `COLIMA_HOME` and
+  `LIMA_HOME` are under `<colima-home>`, which no other factory user can
+  read.
+- The VM mounts no host path except `<workspace-path>`, a directory on the
+  data volume outside every home, `root:wheel`, mode 755. Each user that does
+  project work with containers (`<dev-user>`, `<agent-user>`) has a tree
+  `<workspace-path>/<user>/` for its repos and worktrees, owned by that user,
+  group of that user and `<control-user>`, mode 2770.
+- The shared folder never holds board or control-plane folders: no home, and
+  no tree of `<board-user>` or `<control-user>`, is under `<workspace-path>`.
+  Board work uses containers for its dependencies without mounting board
+  files into them.
+- The VM exposes no port on a routable interface. Lima forwards the guest's
+  loopback port 53 (Colima's DNS) to the host, and for a host port below 1024
+  it listens on every interface, so `$LIMA_HOME/_config/override.yaml` holds
+  `portForwards: [{guestIP: "127.0.0.1", guestPort: 53, ignore: true}]`.
+  Lima applies the override's rules first, and the guest's own DNS still
+  works. The VM's loopback SSH forward is H38's exemption.
 - Only `<control-user>` can open the raw Docker socket. Other users get only
   the sockets the control plane hands out.
+- A socket the control plane hands out refuses a container create or update
+  that binds a host path outside the requesting user's tree or binds a
+  socket, mounts a `device` volume, sets `Privileged`, joins a host
+  namespace, or adds capabilities or devices.
+- Stopping the VM is `colima stop`, then `launchctl kill TERM` on the
+  LaunchDaemon: `colima start --foreground` stays up after its VM stops.
+- A lock of the data volume runs from the system launchd domain, never from a
+  user's session, and first boots out the launchd domain of every user whose
+  home is on the volume.
 
 Why: Docker is for development (Testcontainers dependencies, the board's
 R&D). One VM keeps resources in one pool. Without mounts, containers see no
@@ -782,8 +955,20 @@ host files. The raw socket controls every container, so it stays with the
 control plane. Accepted: containers of different projects and of the board
 can reach each other; the board keeps nothing sensitive in containers.
 Containers can reach the host's loopback ports, so H30's socket-only console
-matters here too. Not yet tested on a host: the LaunchDaemon start after the
-unlock, and the VM across a lock and unlock of the data volume.
+matters here too. Any container can mount what the shared folder holds, so
+board and control-plane files stay out of it. Inside the VM `<control-user>`
+reads every tree, so the socket's bind check, not the host's file modes,
+keeps one user's containers out of another user's tree. A filter on binds
+alone is no boundary: a privileged container has root over the VM and every
+path the VM mounts. Testcontainers runs with Ryuk disabled
+(`TESTCONTAINERS_RYUK_DISABLED=true`) behind such a socket, because Ryuk's
+container binds the Docker socket. A user's `secd` outlives the user's last
+session and keeps the user's keychain on the data volume open, and a job
+inside a user's domain breaks when that domain goes; Spotlight's open files
+on the volume do not stop `lockVolume`. Tested on a host: the LaunchDaemon
+waits through a reboot and starts from the unlock with its VM's disk intact,
+and after a lock and unlock of the data volume it runs again with its VM's
+disk, images and files unchanged.
 
 Verify (volume unlocked):
 
@@ -791,7 +976,10 @@ Verify (volume unlocked):
 plutil -extract UserName raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # <control-user>
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima status  # running, vz
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima ssh -- findmnt -t virtiofs  # only <workspace-path>
+sudo -u <control-user> cat <colima-home>/lima/_config/override.yaml  # the portForwards rule that ignores guestPort 53; H38's netstat line shows no *.53
 for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" test -r <colima-home> && echo "$u can read"; done  # prints nothing
+stat -f '%Sp %Su:%Sg' <workspace-path>   # drwxr-xr-x root:wheel
+sudo stat -f '%Sp %Su:%Sg %N' <workspace-path>/*   # drwxrws--- <user>:<its group>, only <dev-user> and <agent-user>
 ```
 
 ## Planned users

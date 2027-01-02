@@ -17,11 +17,15 @@ requirements a step satisfies.
   step below that erases a disk says so.
 - On the laptop: an SSH key (`ls ~/.ssh/id_ed25519.pub`) and Homebrew.
 - A password manager the owner can reach away from the host. Generate every
-  password and passphrase with:
+  account password with:
 
   ```sh
   LC_ALL=C tr -dc 'A-HJ-NP-Za-km-z2-9' </dev/urandom | head -c 32 | fold -w 4 | paste -sd- -
   ```
+
+- A passphrase for the data volume: strong, memorized by the owner, and not
+  the password of `<dev-user>`, `<agent-user>`, `<board-user>`,
+  `<control-user>` or any later per-task user (H13).
 
 No credential except the Tailscale node state and the SSH host keys may reach
 the host before step 6 creates the encrypted volume (H19).
@@ -174,7 +178,9 @@ Rollback: none. The host has no Apple ID by design.
    ```
 
 4. **[host:sudo]** Create `<data-volume>` and type its passphrase at the
-   prompt. Store the passphrase in the password manager only. Choose one:
+   prompt. Keep it in your memory, and on your laptop at most in a store
+   that asks for your fingerprint or password on every decryption (H20,
+   [After every restart](#after-every-restart)). Choose one:
 
    - In the internal APFS container (`diskutil apfs list` names it):
 
@@ -254,7 +260,7 @@ deleteVolume <volume-device>`; an erased external drive cannot be restored.
    ```
 
    Record the fingerprints of the `<admin-user>` file in the conformance file.
-   A key that an agent uses gets the prefix `restrict,pty` and goes in the
+   A key provisioned for an agent gets the prefix `restrict,pty` and goes in the
    `<dev-user>` and `<agent-user>` files only, never the `<admin-user>` or
    `<board-user>` file (H17, H36).
 5. **[laptop]** Test every login: `ssh <admin-user>@<host>`,
@@ -314,9 +320,14 @@ Rollback: `sudo rm -r $DATA/home/<user>/secrets` after revoking what it held.
    if diskutil info "$VOLUME_UUID" | grep -q 'Mounted: *Yes'; then
      echo "$NAME is already unlocked"
    else
-     trap 'stty echo' EXIT INT TERM
-     printf 'Passphrase for %s: ' "$NAME" >&2
-     stty -echo; IFS= read -r P; stty echo; echo >&2
+     if [ -t 0 ]; then
+       trap 'stty echo' EXIT INT TERM
+       printf 'Passphrase for %s: ' "$NAME" >&2
+       stty -echo; IFS= read -r P; stty echo; echo >&2
+     else
+       # read fails on a last line with no newline, which still holds the passphrase
+       IFS= read -r P || [ -n "$P" ]
+     fi
      printf %s "$P" | diskutil apfs unlockVolume "$VOLUME_UUID" -stdinpassphrase
      unset P
    fi
@@ -325,8 +336,10 @@ Rollback: `sudo rm -r $DATA/home/<user>/secrets` after revoking what it held.
    sudo chown root:wheel /usr/local/bin/unlock && sudo chmod 755 /usr/local/bin/unlock
    ```
 
-   `kickstart` without `-k` leaves a running service alone, so a second
-   `unlock` starts nothing twice (H28).
+   With a terminal on stdin, `unlock` prompts with echo off; with a pipe, it
+   reads one line and prints nothing (H14). `P` is a shell variable, never
+   exported, and is unset after use. `kickstart` without `-k` leaves a
+   running service alone, so a second `unlock` starts nothing twice (H28).
 3. **[host:sudo]** Allow `<admin-user>` exactly that script, with no
    arguments (`""` in sudoers forbids them):
 
@@ -348,13 +361,27 @@ Rollback: `sudo rm /usr/local/bin/unlock /usr/local/libexec/start-factory-servic
    /opt/homebrew/bin/claude --version
    ```
 
+   Then, for the installed `<version>`, clear the quarantine attribute, so
+   launchd can run it with nobody logged in (H23, H26):
+
+   ```sh
+   xattr -d com.apple.quarantine /opt/homebrew/Caskroom/claude-code/<version>/claude
+   ```
+
+   **[manual]** At the host's screen, add that path under System Settings,
+   Privacy & Security, Full Disk Access, switched on. Repeat this step after
+   every upgrade: the path changes with the version.
+
 2. **[manual]** Log in as `<dev-user>`, `<agent-user>` and `<board-user>` with the same
    subscription account: `ssh -t <user>@<host> claude`, then `/login`. Over
    SSH the user's login keychain is locked, so Claude Code keeps the login in
    `~/.claude/.credentials.json`, on the data volume (H21). Add an H22 entry
    for each.
 3. **[host]** As `<agent-user>`, and again as `<board-user>`, create the token
-   that services use under launchd, and save it as a secret file. The token is printed once:
+   that services use under launchd, and save it as a secret file. Sign in to
+   the same subscription account as `<dev-user>` in the browser step, and
+   record in the conformance file that you did: `claude auth status` does not
+   show a token's account (H4). The token is printed once:
 
    ```sh
    claude setup-token
@@ -413,7 +440,8 @@ GitHub token.
 
    `<socket-args>` are the arguments with which the control plane's build
    binds the console to `<socket-path>`. `--server.address` keeps any TCP
-   port on loopback; the console must not be served there (H30).
+   port on loopback; the console must not be served there (H30), and every
+   request on it needs a token (H38).
 
    An agent supervisor's wrapper sets the token from the file:
    `CLAUDE_CODE_OAUTH_TOKEN=$(cat "$HOME/secrets/claude-oauth-token") exec <supervisor command>`.
@@ -501,6 +529,19 @@ diskutil apfs list | grep -A6 -E "Name: *<data-volume> " | grep -E 'Mount Point|
 unlock                                             # [host], type the passphrase
 ```
 
+Or supply the passphrase from a store on the laptop, with no prompt on the
+host and no `-t`. The store is a file on the laptop encrypted to a key that
+asks for your fingerprint or login password in a system dialog on every
+decryption, for example `age` with an `age-plugin-se` identity bound to the
+laptop's Secure Enclave (H20):
+
+```sh
+age --decrypt -i <identity> <store> | ssh <admin-user>@<host> unlock   # [laptop], approve the dialog
+```
+
+The passphrase passes through no shell variable, file or argument on the
+laptop. Approve only a dialog you started (H20).
+
 Then check, on the host:
 
 ```sh
@@ -509,8 +550,8 @@ ls -ld /Volumes/<data-volume>/home/*            # drwx------, each owned by its 
 sudo launchctl list | grep '<label-prefix>\.'   # every service with a PID
 ```
 
-`ssh -t <admin-user>@<host> unlock` does the same in one line; `-t` gives the
-hidden prompt a terminal.
+`ssh -t <admin-user>@<host> unlock` does the same as typing it on the host, in
+one line; `-t` gives the hidden prompt a terminal.
 
 Never do this:
 
@@ -518,7 +559,8 @@ Never do this:
   shows an unlock dialog with "Remember this password in my keychain";
   accepting it stores the passphrase on the host (H13).
 - Do not put a passphrase in a file, a script, an exported variable or an
-  agent session (H20).
+  agent session (H20). The laptop store above is the one exception: it is
+  encrypted, and only your approval decrypts it.
 
 ## If the host is stolen
 
@@ -573,9 +615,11 @@ Update `unlock` and the conformance file if the volume was recreated.
 
 ### `unlock` fails at the prompt
 
-**Symptom**: `stty: stdin isn't a terminal`, or the passphrase echoes.
-**Cause**: `ssh` without `-t`, so there is no terminal.
-**Fix**: use `ssh -t`, or unlock by hand and start the services:
+**Symptom**: `unlock` waits with no prompt, or the passphrase echoes.
+**Cause**: `ssh` without `-t` and nothing piped in, so `unlock` reads stdin
+instead of a terminal.
+**Fix**: use `ssh -t`, pipe the passphrase from the laptop store, or unlock by
+hand and start the services:
 
 ```sh
 read -rs P; printf %s "$P" | diskutil apfs unlockVolume <volume-uuid> -stdinpassphrase; unset P

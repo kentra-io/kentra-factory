@@ -96,18 +96,19 @@ conversation. Both drifted after 2026-11-27.
 
 ## Premises
 
-None of these has been checked on the host yet. Reports are in
-[`research/`](research/).
+C2 spiked P1 to P3 and P5 to P7 on the host; the others have not been checked
+there. Reports are in [`research/`](research/); the host reports are
+scrubbed copies of the private instance's.
 
 | # | Premise | Importance | Status | Evidence |
 |---|---|---|---|---|
-| P1 | Spring Boot can serve HTTP on a Unix socket (embedded Tomcat through a connector customizer, or Reactor Netty natively), and `tailscale serve` can proxy to it with Homebrew `tailscaled`. Serve's identity headers reach the app, its config survives a reboot, and requests from the host itself carry no user identity once the node is tagged. Serve answers HTTPS on 443 from the workstation. | critical | unverified | [research/tailscale-serve-identity.md](research/tailscale-serve-identity.md): docs, a spike on the laptop; untested: Spring Boot on a Unix socket, the host, workstation-to-host, a reboot |
-| P2 | Colima (`vz`) runs headless as a LaunchDaemon under the control-plane user, started after the unlock. It survives a lock and unlock of the data volume, and Testcontainers works through a per-task socket proxy. The one workspace mount performs acceptably. | critical | unverified | [research/colima-fit.md](research/colima-fit.md): docs, a spike on the laptop; untested: the host, launchd, lock and unlock |
-| P3 | Per-task memory and CPU controls work on parent cgroups inside the Colima VM and can be changed live. | normal | unverified | [research/colima-fit.md](research/colima-fit.md): observed for `docker update` on one container; untested: parent cgroups |
+| P1 | Spring Boot can serve HTTP on a Unix socket (embedded Tomcat through a connector customizer, or Reactor Netty natively), and `tailscale serve` can proxy to it with Homebrew `tailscaled`. Serve's identity headers reach the app, its config survives a reboot, and requests from the host itself carry no user identity once the node is tagged. Serve answers HTTPS on 443 from the workstation. | critical | verified | [research/tailscale-serve-identity.md](research/tailscale-serve-identity.md): docs, a spike on the laptop; [research/s1-p1-serve-unix-socket.md](research/s1-p1-serve-unix-socket.md): all seven items pass on the host, Spring Boot 4.2.0 on a Unix socket behind Tailscale 1.104.7 Serve, from the workstation and across a reboot |
+| P2 | Colima (`vz`) runs headless as a LaunchDaemon under the control-plane user, started after the unlock. It survives a lock and unlock of the data volume, and Testcontainers works through a per-task socket proxy. The one workspace mount performs acceptably. | critical | verified | [research/colima-fit.md](research/colima-fit.md): docs, a spike on the laptop; [research/s2-p2-colima-testcontainers.md](research/s2-p2-colima-testcontainers.md): all six items pass on the host; a proxy that filters only binds passes privileged containers, so the real proxy must refuse those too (H37); small-file work on the workspace mount is much slower than on the VM's disk |
+| P3 | Per-task memory and CPU controls work on parent cgroups inside the Colima VM and can be changed live. | normal | verified | [research/colima-fit.md](research/colima-fit.md): observed for `docker update` on one container; [research/s3-p3-cgroup-limits.md](research/s3-p3-cgroup-limits.md): `memory.max` and `cpu.max` on a `cgroupfs` parent cap two containers and change live; writing them needs root in the VM, and `memory.max` binds only with `memory.swap.max` at 0 |
 | P4 | Restish handles the springdoc OpenAPI description of the API (`oneOf`, nullable), picks up API changes, and can be configured per OS user. | normal | unverified | [research/openapi-native-cli.md](research/openapi-native-cli.md): spike against a sample spec |
-| P5 | Subagents, Bash children and agent-team teammates inherit the session token from the environment. | critical | unverified | — |
-| P6 | `rate_limits.seven_day` and `five_hour` reach the statusline in `--bg` sessions, and consecutive readings give usable deltas. | critical | unverified | — (homelab research on usage monitoring, private) |
-| P7 | `claude daemon run` works under launchd with nobody logged in, and supervisor bug #72221 is absent from the pinned version. | critical | unverified | — |
+| P5 | Subagents, Bash children and agent-team teammates inherit the session token from the environment. | critical | refuted | [research/s4-p5-session-token-inheritance.md](research/s4-p5-session-token-inheritance.md): at Claude Code 2.1.326 subagents work, Bash children do not see the token (Claude Code removes it), and agent teams cannot be turned on; a Bash command that needs the token reads it from its file (H25) |
+| P6 | `rate_limits.seven_day` and `five_hour` reach the statusline in `--bg` sessions, and consecutive readings give usable deltas. | critical | refuted | [research/s5-p6-bg-rate-limits.md](research/s5-p6-bg-rate-limits.md): at Claude Code 2.1.326 `seven_day` reaches a `--bg` statusline, `five_hour` never appears in any session, and `seven_day` is a whole percentage that did not move over 133 readings, so it gives no per-session delta (homelab research on usage monitoring, private) |
+| P7 | `claude daemon run` works under launchd with nobody logged in, and supervisor bug #72221 is absent from the pinned version. | critical | verified | [research/s6-p7-daemon-under-launchd.md](research/s6-p7-daemon-under-launchd.md): at Claude Code 2.1.326 all four items pass, on condition that the `claude` binary holds Full Disk Access and has its quarantine attribute cleared, both renewed on every upgrade (H23, H26) |
 | P8 | `PreToolUse` and Stop hooks fire under `--dangerously-skip-permissions` (the oracle lock depends on this). | critical | unverified | — |
 | P9 | The weekly-percentage cost of one task run as `--bg`, in tmux and as `-p` can be measured and compared. Whether `--bg`'s automatic draft PR can be turned off is still unknown. | normal | unverified | — |
 | P10 | Backlog.md 1.57.4 holds one task per kentra-rpir change: the change lifecycle as columns, milestones as checklist items whose text kentra-rpir rewrites, and the main checkout's board showing the working copy at once. `backlog init --integration-mode none` writes only `backlog/config.yml`. | critical | verified | [research/backlogmd-rpir-spike.md](research/backlogmd-rpir-spike.md): spike on the laptop, source at commit 92be610; [research/tracker-choice.md](research/tracker-choice.md); untested: the board in a browser, an orchestrator writing to main while the owner has uncommitted work there, merging an integration branch into main while task files there are uncommitted, the factory host |
@@ -173,8 +174,7 @@ None of these has been checked on the host yet. Reports are in
     - Every private service on the host (the board's and the control
       plane's) listens on a Unix socket, whose file permissions decide which
       OS users connect. A localhost TCP port is allowed only when every
-      request carries a token, like the API's listener. This becomes a host
-      rule in the host change.
+      request carries a token, like the API's listener (H38).
 14. The owner is identified by the Tailscale Serve identity header (H32), with
     no login page, cookie or token. A request without the owner's identity is
     refused. The console stays off until H32's checks pass on a real host.
@@ -327,8 +327,8 @@ None of these has been checked on the host yet. Reports are in
     on the encrypted data volume (H12, H37).
     - The VM's shared folder never includes board or control-plane folders,
       because any container can mount what it holds. Board work still uses
-      containers for dependencies; it does not mount board files into them.
-      This becomes a host rule in the host change.
+      containers for dependencies; it does not mount board files into them
+      (H37).
 39. Every container is attributed to a task. Each task has its own Docker
     socket proxy, which on create:
     - forces the labels `factory.org`, `factory.project`, `factory.task` and
@@ -343,6 +343,10 @@ Requirements 40–42 are runtime rules from the Colima spike **(proposed)**.
 40. The proxy allows only an allowlist of API calls and checks request bodies.
     It refuses escapes: `--privileged`, host network or PID, mounting the
     socket. It does not stop one project's containers from reaching another's.
+    - It accepts a bind-mount source only under the requesting task user's
+      own `work/<user>/` tree in the workspace (H37): inside the VM the
+      control-plane user reads every tree, so the proxy, not the host's file
+      modes, keeps one user's containers out of another's files.
 41. When a task ends, the control plane removes its containers by label. Ryuk
     is turned off.
 42. The controller never lowers a container's memory limit below its current
@@ -1061,7 +1065,7 @@ changes once C1 has landed.
 |---|---|---|---|---|
 | C1 | kentra-rpir state CLI, stage flow, claims and Backlog.md adapter (`rpir/changes/2026-11-30-state-cli-backlog`) | kentra-rpir | 43–45 | kentra-rpir 0.7.2 (released) |
 | C2 | Host readiness and fleet spikes | homelab (revises its draft `2026-11-26-agent-homelab-foundation`), factory-host-spec | 5, 38, the pending H-rules, the new host rules (13, 38) | — |
-| C3 | Control-plane core | `factory-control-plane` | 7, 9–12, 13 (TCP), 15, 16, 18–34, 35 (host and processes), 36 (hard rules) | C1; C2's reports on P5–P7 and P9 |
+| C3 | Control-plane core | `factory-control-plane` | 7, 9–12, 13 (TCP), 15, 16, 18–34, 35 (host and processes), 36 (hard rules) | C1; C2's reports on P5–P7 |
 | C4 | Console and owner auth | `factory-control-plane` | 13 (socket), 14, 17 | C3 milestone 1; C2's report on P1 |
 | C5 | Per-task containers for dependencies | `factory-control-plane` (`resources`) | 21, 35 (containers), 37, 39–42 | C3's dispatcher; C2's reports on P2, P3 |
 | C6 | Gates and reviewer | kentra-rpir | 59, 61–64 | C1 (same repo, run after it) |
@@ -1077,14 +1081,15 @@ changes once C1 has landed.
   cards for C2–C9. Spiked inside: merging into main with uncommitted task
   files, the board in a browser.
 - **C2:** users and sudo (removing the temporary sudo rule); Claude Code
-  login and `claude daemon run` under launchd, spiking P5–P7 and P9; Colima
+  login and `claude daemon run` under launchd, spiking P5–P7; Colima
   as a LaunchDaemon after the unlock, surviving a lock and unlock (P2, P3);
   tagging the node, the tailnet policy and Serve to a Unix socket (P1);
   conformance green and the host-spec amendments the spikes force.
 - **C3:** Spring Boot and Modulith skeleton, SQLite ledger, OpenAPI and the
   `factory` wrapper (P4); the project and task registry reading
   `backlog task list --json`; session tokens and role checks; usage
-  readings, the pace line and ccusage shares; the dispatcher, the queue,
+  readings, the pace line and ccusage shares, then a P9 spike once those
+  readings exist; the dispatcher, the queue,
   the per-user launcher and the message channel; the watchdog and session
   index; host and process observation with the memory-pressure gate.
 - **C4:** the Unix-socket listener that trusts the identity header only
@@ -1116,10 +1121,6 @@ once.
 
 **Questions moved into changes.**
 
-- C2: retiring the private instance's architecture document to a pointer
-  to this spec; whether the instance records a permanent deviation from H13
-  or comes into line; where repos and worktrees live on the data volume, which fixes
-  H37's workspace mount.
 - C3: the dev-session token (a `factory session start <task>` wrapper, or a
   long-lived dev token); the per-user launcher and the message channel in
   detail.
