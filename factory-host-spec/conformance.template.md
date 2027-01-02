@@ -37,7 +37,7 @@ Status is one of `met`, `pending`, `not applicable`.
 | H24 |  | Services restart when they exit: | |
 | H25 |  | Services read credentials from secret files: | |
 | H26 |  | Claude Code is pinned: | |
-| H38 |  | Private services listen on Unix sockets: | |
+| H38 |  | Private services listen on Unix sockets: | Token-checked localhost ports: ; VM SSH forward: `limactl usernet` on a random `127.0.0.1` port |
 | H27 |  | Unattended boot: | |
 | H28 |  | Unlock brings the factory up: | |
 | H29 |  | Control plane service: | |
