@@ -550,7 +550,8 @@ passphrase.
 Verify:
 
 ```sh
-grep -nE 'stty -echo|read -r' /usr/local/bin/unlock  # the passphrase is read from the terminal or stdin, not from a file or argument
+grep -nE 'stty -echo|IFS= read -r P' /usr/local/bin/unlock  # the passphrase is read from the terminal or stdin
+grep -nE 'read .*<' /usr/local/bin/unlock            # prints nothing: no read from a file
 sudo -l -U <agent-user>                              # not allowed to run sudo, so no agent can drive the unlock
 ```
 
@@ -670,6 +671,7 @@ Verify:
 
 ```sh
 for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do [ "$f" = /Library/LaunchDaemons/<label-prefix>.colima.plist ] || plutil -extract KeepAlive raw "$f"; done  # true, or a dictionary
+plutil -extract KeepAlive raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # an error: the VM's plist has no KeepAlive
 ```
 
 ### H25. Services read credentials from secret files

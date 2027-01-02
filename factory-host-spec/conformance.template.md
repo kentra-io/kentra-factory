@@ -33,7 +33,7 @@ Status is one of `met`, `pending`, `not applicable`.
 | H20 |  | Passphrases never pass through an agent: | |
 | H21 |  | One file per secret: | |
 | H22 |  | Every credential has a revocation entry: | |
-| H23 |  | Factory services are LaunchDaemons that start after the unlock: | |
+| H23 |  | Factory services are LaunchDaemons that start after the unlock: | Service programs: |
 | H24 |  | Services restart when they exit: | |
 | H25 |  | Services read credentials from secret files: | |
 | H26 |  | Claude Code is pinned: | |
