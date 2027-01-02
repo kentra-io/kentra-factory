@@ -540,9 +540,7 @@ age --decrypt -i <identity> <store> | ssh <admin-user>@<host> unlock   # [laptop
 ```
 
 The passphrase passes through no shell variable, file or argument on the
-laptop. Approve only a dialog you started: an agent running as you can raise
-the same dialog, or change the command, `age` or your shell startup files to
-capture the passphrase at your next approval (H20).
+laptop. Approve only a dialog you started (H20).
 
 Then check, on the host:
 

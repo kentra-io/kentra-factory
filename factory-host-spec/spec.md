@@ -704,9 +704,9 @@ sudo grep -lE 'sk-ant-|ghp_|gho_|github_pat_' $DATA/home/*/bin/*   # prints noth
 - `cleanupPeriodDays` in each user's `~/.claude/settings.json` is the value
   recorded in the conformance file, chosen so that retros can read old
   transcripts.
-- Every Claude Code install or upgrade clears the `com.apple.quarantine`
-  attribute of `/opt/homebrew/Caskroom/claude-code/<version>/claude` and
-  renews its Full Disk Access grant for that path, at the screen (H23).
+- Every Claude Code install or upgrade re-applies H23's quarantine clearing
+  and Full Disk Access grant to `/opt/homebrew/Caskroom/claude-code/<version>/claude`,
+  which the conformance file lists among H23's service programs.
 
 Why: an unattended fleet must not change behaviour under a silent upgrade.
 The quarantine attribute and the grant both belong to the versioned Caskroom
@@ -725,11 +725,9 @@ for u in <dev-user> <agent-user> <board-user>; do
   sudo plutil -extract env.DISABLE_AUTOUPDATER raw $DATA/home/$u/.claude/settings.json  # 1
   sudo plutil -extract cleanupPeriodDays raw $DATA/home/$u/.claude/settings.json        # the recorded value
 done
-xattr /opt/homebrew/Caskroom/claude-code/<version>/claude | grep -c com.apple.quarantine  # 0
 ```
 
-[manual] System Settings, Privacy & Security, Full Disk Access lists
-`/opt/homebrew/Caskroom/claude-code/<version>/claude`, switched on.
+H23's Verify covers the quarantine attribute and the grant.
 
 ### H38. Private services listen on Unix sockets
 
@@ -920,9 +918,8 @@ curl -sS -H 'Tailscale-User-Login: forged@example.com' https://<host>.<tailnet>/
   work, `<dev-user>` and `<board-user>`.
 - It runs as the LaunchDaemon `<label-prefix>.colima` under `<control-user>`
   and follows H23 to H25, with H24's exemption. `COLIMA_HOME` and
-  `LIMA_HOME` are under `<colima-home>`, an instance value recorded in the
-  conformance file that lies on the data volume inside `<control-user>`'s
-  home and that no other factory user can read, so the VM disk, images and volumes are on the data volume.
+  `LIMA_HOME` are under `<colima-home>`, which no other factory user can
+  read.
 - The VM mounts no host path except `<workspace-path>`, a directory on the
   data volume outside every home, `root:wheel`, mode 755. Each user that does
   project work with containers (`<dev-user>`, `<agent-user>`) has a tree
@@ -977,8 +974,7 @@ Verify (volume unlocked):
 plutil -extract UserName raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # <control-user>
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima status  # running, vz
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima ssh -- findmnt -t virtiofs  # only <workspace-path>
-sudo -u <control-user> cat <colima-home>/lima/_config/override.yaml  # the portForwards rule that ignores guestPort 53
-netstat -anv -p tcp | grep LISTEN | grep limactl  # no *.53; only H38's SSH forward on 127.0.0.1
+sudo -u <control-user> cat <colima-home>/lima/_config/override.yaml  # the portForwards rule that ignores guestPort 53; H38's netstat line shows no *.53
 for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" test -r <colima-home> && echo "$u can read"; done  # prints nothing
 stat -f '%Sp %Su:%Sg' <workspace-path>   # drwxr-xr-x root:wheel
 sudo stat -f '%Sp %Su:%Sg %N' <workspace-path>/*   # drwxrws--- <user>:<its group>, only <dev-user> and <agent-user>
