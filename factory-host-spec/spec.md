@@ -742,6 +742,10 @@ xattr /opt/homebrew/Caskroom/claude-code/<version>/claude | grep -c com.apple.qu
 - Exempt: the localhost ports the container VM forwards for containers that
   publish a port (H37), such as a Testcontainers dependency. They reach a
   container, not a factory service.
+- Exempt: the container VM's SSH forward, one `limactl usernet` listener of
+  `<control-user>` on a `127.0.0.1` port that changes on each VM start. It
+  reaches the VM's sshd, which accepts only the VM's public key, and the
+  conformance file records it by process, not by port.
 
 Why: any local user, and any container (H37), can connect to a loopback port
 and send any header, so a port without a token check is open to every agent.
@@ -753,7 +757,12 @@ port):
 
 ```sh
 for u in <agent-user> <board-user> <control-user>; do sudo lsof -nP -a -iTCP -sTCP:LISTEN -u "$u"; done
-# nothing, or only 127.0.0.1 and [::1] ports listed in the conformance file
+# nothing, or only 127.0.0.1 and [::1] ports listed in the conformance file,
+# and <control-user>'s limactl on the VM's SSH forward
+netstat -anv -p tcp | grep LISTEN | grep limactl
+# one line, 127.0.0.1.<ssh-port> with process limactl; no *.53 or other non-loopback address
+ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p <ssh-port> probe@127.0.0.1 true
+# Permission denied (publickey)
 ```
 
 [manual] For each port in the conformance file, a request without a token is
@@ -923,6 +932,12 @@ curl -sS -H 'Tailscale-User-Login: forged@example.com' https://<host>.<tailnet>/
   no tree of `<board-user>` or `<control-user>`, is under `<workspace-path>`.
   Board work uses containers for its dependencies without mounting board
   files into them.
+- The VM exposes no port on a routable interface. Lima forwards the guest's
+  loopback port 53 (Colima's DNS) to the host, and for a host port below 1024
+  it listens on every interface, so `$LIMA_HOME/_config/override.yaml` holds
+  `portForwards: [{guestIP: "127.0.0.1", guestPort: 53, ignore: true}]`.
+  Lima applies the override's rules first, and the guest's own DNS still
+  works. The VM's loopback SSH forward is H38's exemption.
 - Only `<control-user>` can open the raw Docker socket. Other users get only
   the sockets the control plane hands out.
 - A socket the control plane hands out refuses a container create or update
@@ -962,6 +977,8 @@ Verify (volume unlocked):
 plutil -extract UserName raw /Library/LaunchDaemons/<label-prefix>.colima.plist  # <control-user>
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima status  # running, vz
 sudo -u <control-user> env COLIMA_HOME=<colima-home> LIMA_HOME=<colima-home>/lima colima ssh -- findmnt -t virtiofs  # only <workspace-path>
+sudo -u <control-user> cat <colima-home>/lima/_config/override.yaml  # the portForwards rule that ignores guestPort 53
+netstat -anv -p tcp | grep LISTEN | grep limactl  # no *.53; only H38's SSH forward on 127.0.0.1
 for u in <dev-user> <agent-user> <board-user>; do sudo -u "$u" test -r <colima-home> && echo "$u can read"; done  # prints nothing
 stat -f '%Sp %Su:%Sg' <workspace-path>   # drwxr-xr-x root:wheel
 sudo stat -f '%Sp %Su:%Sg %N' <workspace-path>/*   # drwxrws--- <user>:<its group>, only <dev-user> and <agent-user>
