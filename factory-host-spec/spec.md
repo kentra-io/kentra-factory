@@ -38,8 +38,9 @@ conformance file says how.
 | `<research-user>`, `<eval-user>` | The planned users of H33 and H34 |
 
 `$DATA` below means `/Volumes/<data-volume>`. `<socket-path>` means
-`$DATA/home/<control-user>/run/console.sock`. `<colima-home>` means
-`$DATA/home/<control-user>/colima`.
+`$DATA/home/<control-user>/run/console.sock`. `<colima-home>` is the
+directory recorded in the conformance file for H37, on the data volume inside
+`<control-user>`'s home.
 
 A `Verify` heading says when the volume must be unlocked or locked; checks
 that read homes on `$DATA` need it unlocked.
@@ -655,14 +656,20 @@ data volume outside its user's home.
 
 ### H24. Services restart when they exit
 
-- Every long-running factory service sets `KeepAlive`.
+- Every long-running factory service sets `KeepAlive`, except the container
+  VM (H37), which `start-factory-services` starts after the unlock and the
+  lock procedure stops.
 
-Why: nothing else restarts a supervisor that crashes.
+Why: nothing else restarts a supervisor that crashes. `KeepAlive` on the VM
+would start it at boot, where it fails until the unlock, and would restart it
+during H37's stop procedure before a lock. Accepted: a crashed VM stays down
+until the next unlock, or until the owner or a later control-plane change
+restarts it.
 
 Verify:
 
 ```sh
-for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do plutil -extract KeepAlive raw "$f"; done  # true, or a dictionary
+for f in /Library/LaunchDaemons/<label-prefix>.*.plist; do [ "$f" = /Library/LaunchDaemons/<label-prefix>.colima.plist ] || plutil -extract KeepAlive raw "$f"; done  # true, or a dictionary
 ```
 
 ### H25. Services read credentials from secret files
@@ -903,8 +910,10 @@ curl -sS -H 'Tailscale-User-Login: forged@example.com' https://<host>.<tailnet>/
 - Containers run in one Colima VM (`vz` virtualisation), shared by project
   work, `<dev-user>` and `<board-user>`.
 - It runs as the LaunchDaemon `<label-prefix>.colima` under `<control-user>`
-  and follows H23 to H25. `COLIMA_HOME` and `LIMA_HOME` are under
-  `<colima-home>`, so the VM disk, images and volumes are on the data volume.
+  and follows H23 to H25, with H24's exemption. `COLIMA_HOME` and
+  `LIMA_HOME` are under `<colima-home>`, an instance value recorded in the
+  conformance file that lies on the data volume inside `<control-user>`'s
+  home and that no other factory user can read, so the VM disk, images and volumes are on the data volume.
 - The VM mounts no host path except `<workspace-path>`, a directory on the
   data volume outside every home, `root:wheel`, mode 755. Each user that does
   project work with containers (`<dev-user>`, `<agent-user>`) has a tree
